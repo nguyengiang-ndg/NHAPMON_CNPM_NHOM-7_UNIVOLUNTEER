@@ -8,6 +8,10 @@ import { createAuthUserRouter } from './routes/auth.routes';
 import { createActivityRouter } from './routes/activity.routes';
 import { createRegistrationProofRouter } from './routes/registrationProof.routes';
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+import { createAdminReportRouter } from './routes/adminReport.routes';
+>>>>>>> a426888100fd0597c114bd54b0b940af59acd9b7
 =======
 import { createAdminReportRouter } from './routes/adminReport.routes';
 >>>>>>> a426888100fd0597c114bd54b0b940af59acd9b7
@@ -35,6 +39,10 @@ export function createApp(db: SqliteDatabase) {
   app.use('/api', createActivityRouter(db, authenticate));
   app.use('/api', createRegistrationProofRouter(db, authenticate));
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+  app.use('/api', createAdminReportRouter(db, authenticate));
+>>>>>>> a426888100fd0597c114bd54b0b940af59acd9b7
 =======
   app.use('/api', createAdminReportRouter(db, authenticate));
 >>>>>>> a426888100fd0597c114bd54b0b940af59acd9b7
