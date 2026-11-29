@@ -7,6 +7,10 @@ import { createAuthenticateMiddleware, errorHandler } from './middlewares/auth.m
 import { createAuthUserRouter } from './routes/auth.routes';
 import { createActivityRouter } from './routes/activity.routes';
 import { createRegistrationProofRouter } from './routes/registrationProof.routes';
+<<<<<<< HEAD
+=======
+import { createAdminReportRouter } from './routes/adminReport.routes';
+>>>>>>> a426888100fd0597c114bd54b0b940af59acd9b7
 import { createUploadRouter } from './routes/upload.routes';
 
 export function createApp(db: SqliteDatabase) {
@@ -30,6 +34,10 @@ export function createApp(db: SqliteDatabase) {
   app.use('/api', createAuthUserRouter(db, authenticate));
   app.use('/api', createActivityRouter(db, authenticate));
   app.use('/api', createRegistrationProofRouter(db, authenticate));
+<<<<<<< HEAD
+=======
+  app.use('/api', createAdminReportRouter(db, authenticate));
+>>>>>>> a426888100fd0597c114bd54b0b940af59acd9b7
 
   const frontendDistDir = path.resolve(__dirname, '../../frontend/dist');
   if (process.env.VERCEL !== '1' && fs.existsSync(frontendDistDir)) {
