@@ -2,17 +2,21 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { createDatabase, type SqliteDatabase } from '../src/db/database';
 import { AuthUserService } from '../src/services/authUser.service';
 import { ActivityService } from '../src/services/activity.service';
+import { AdminReportService } from '../src/services/adminReport.service';
+import { RegistrationProofService } from '../src/services/registrationProof.service';
 
 describe('ActivityService - Thành viên 2', () => {
   let db: SqliteDatabase;
   let authService: AuthUserService;
   let activityService: ActivityService;
+  let adminService: AdminReportService;
   let managerId: number;
 
   beforeEach(() => {
     db = createDatabase(':memory:');
     authService = new AuthUserService(db);
     activityService = new ActivityService(db);
+    adminService = new AdminReportService(db);
 
     const mgr = authService.registerManager({
       email: 'mgr2@gmail.com',
@@ -22,11 +26,11 @@ describe('ActivityService - Thành viên 2', () => {
       address: 'Huế',
       password: 'password123'
     }).user;
-    db.prepare("UPDATE users SET status = 'ACTIVE' WHERE id = ?").run(mgr.id);
+    adminService.reviewManagerAccount(mgr.id, 'APPROVE');
     managerId = mgr.id;
   });
 
-  it('createActivity() & listPublicActivities(): hoạt động mới tạo ở trạng thái chờ duyệt và chỉ hiện công khai sau khi được duyệt', () => {
+  it('createActivity() & listPublicActivities(): hoạt động mới tạo ở trạng thái chờ duyệt và chỉ hiện công khai sau khi Admin duyệt', () => {
     // 1. Arrange
     const start = new Date(Date.now() + 72 * 3600 * 1000).toISOString();
     const end = new Date(Date.now() + 76 * 3600 * 1000).toISOString();
@@ -43,7 +47,7 @@ describe('ActivityService - Thành viên 2', () => {
       trainingPoints: 6
     });
     const publicBeforeApprove = activityService.listPublicActivities();
-    db.prepare("UPDATE activities SET status = 'APPROVED' WHERE id = ?").run(created.id);
+    adminService.reviewActivityProposal(created.id, 'APPROVE');
     const publicAfterApprove = activityService.listPublicActivities({ search: 'Sách cũ' });
 
     // 3. Assert
@@ -67,7 +71,7 @@ describe('ActivityService - Thành viên 2', () => {
       maxParticipants: 10,
       trainingPoints: 4
     });
-    db.prepare("UPDATE activities SET status = 'APPROVED' WHERE id = ?").run(created.id);
+    adminService.reviewActivityProposal(created.id, 'APPROVE');
 
     const rejectedAct = activityService.createActivity(managerId, {
       title: 'Hoạt động bị từ chối',
@@ -79,7 +83,7 @@ describe('ActivityService - Thành viên 2', () => {
       maxParticipants: 10,
       trainingPoints: 4
     });
-    db.prepare("UPDATE activities SET status = 'REJECTED', reject_reason = 'Chưa đạt' WHERE id = ?").run(rejectedAct.id);
+    adminService.reviewActivityProposal(rejectedAct.id, 'REJECT', 'Chưa đạt');
 
     // 2. Act
     const cancelRequested = activityService.requestCancelActivity(
@@ -127,10 +131,11 @@ describe('ActivityService - Thành viên 2', () => {
       maxParticipants: 20,
       trainingPoints: 5
     });
-    db.prepare("UPDATE activities SET status = 'APPROVED' WHERE id = ?").run(act.id);
-    db.prepare(
-      "INSERT INTO registrations (activity_id, student_id, note_to_manager, status) VALUES (?, ?, 'Em xin tham gia', 'APPROVED')"
-    ).run(act.id, sv.id);
+    adminService.reviewActivityProposal(act.id, 'APPROVE');
+
+    const rpService = new RegistrationProofService(db);
+    const { registration } = rpService.registerActivity(sv.id, act.id, 'Em xin tham gia');
+    rpService.reviewRegistration(managerId, registration.id, 'APPROVE');
 
     // 2. Act
     const detail = activityService.getManagerActivityDetail(managerId, act.id);
@@ -168,7 +173,7 @@ describe('ActivityService - Thành viên 2', () => {
       maxParticipants: 15,
       trainingPoints: 4
     });
-    db.prepare("UPDATE activities SET status = 'REJECTED', reject_reason = 'Sửa lại điểm và địa điểm' WHERE id = ?").run(rejectedAct.id);
+    adminService.reviewActivityProposal(rejectedAct.id, 'REJECT', 'Sửa lại điểm và địa điểm');
 
     // 2. Act & 3. Assert
     expect(() => activityService.getPublicActivityDetail(pendingAct.id)).toThrow(
