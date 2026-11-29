@@ -162,7 +162,7 @@ describe('RegistrationProofService - Thành viên 3', () => {
 
     // 3. Assert
     expect(visibleAt47h.length).toBe(1);
-    expect(proof.status).toBe('SUBMITTED');
+    expect(proof?.status).toBe('SUBMITTED');
     expect(visibleAt49h.length).toBe(0);
     expect(() =>
       rpService.submitProof(
