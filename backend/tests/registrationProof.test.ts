@@ -2,12 +2,14 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { createDatabase, type SqliteDatabase } from '../src/db/database';
 import { AuthUserService } from '../src/services/authUser.service';
 import { ActivityService } from '../src/services/activity.service';
+import { AdminReportService } from '../src/services/adminReport.service';
 import { RegistrationProofService } from '../src/services/registrationProof.service';
 
 describe('RegistrationProofService - Thành viên 3', () => {
   let db: SqliteDatabase;
   let authService: AuthUserService;
   let activityService: ActivityService;
+  let adminService: AdminReportService;
   let rpService: RegistrationProofService;
   let managerId: number;
   let studentId: number;
@@ -16,6 +18,7 @@ describe('RegistrationProofService - Thành viên 3', () => {
     db = createDatabase(':memory:');
     authService = new AuthUserService(db);
     activityService = new ActivityService(db);
+    adminService = new AdminReportService(db);
     rpService = new RegistrationProofService(db);
 
     const mgr = authService.registerManager({
@@ -26,7 +29,7 @@ describe('RegistrationProofService - Thành viên 3', () => {
       address: 'Huế',
       password: 'password123'
     }).user;
-    db.prepare("UPDATE users SET status = 'ACTIVE' WHERE id = ?").run(mgr.id);
+    adminService.reviewManagerAccount(mgr.id, 'APPROVE');
     managerId = mgr.id;
 
     const sv = authService.registerStudent({
@@ -54,7 +57,7 @@ describe('RegistrationProofService - Thành viên 3', () => {
       maxParticipants: 20,
       trainingPoints: 8
     });
-    db.prepare("UPDATE activities SET status = 'APPROVED' WHERE id = ?").run(act.id);
+    adminService.reviewActivityProposal(act.id, 'APPROVE');
 
     // 2. Act (Phần A: Đăng ký -> PENDING -> Hủy ngay lập tức)
     const firstReg = rpService.registerActivity(studentId, act.id, 'Em xin làm tổ tiếp đón');
@@ -110,10 +113,10 @@ describe('RegistrationProofService - Thành viên 3', () => {
       maxParticipants: 10,
       trainingPoints: 5
     });
-    db.prepare("UPDATE activities SET status = 'APPROVED' WHERE id = ?").run(act.id);
+    adminService.reviewActivityProposal(act.id, 'APPROVE');
     const { registration } = rpService.registerActivity(studentId, act.id, 'Xin tham gia');
     activityService.requestCancelActivity(managerId, act.id, 'Hủy sự kiện');
-    db.prepare("UPDATE activities SET status = 'CANCELLED' WHERE id = ?").run(act.id);
+    adminService.reviewActivityCancelRequest(act.id, 'APPROVE');
 
     // 2. Act & 3. Assert
     expect(() => rpService.reviewRegistration(managerId, registration.id, 'APPROVE')).toThrow(
@@ -136,7 +139,7 @@ describe('RegistrationProofService - Thành viên 3', () => {
       maxParticipants: 10,
       trainingPoints: 5
     });
-    db.prepare("UPDATE activities SET status = 'APPROVED' WHERE id = ?").run(act.id);
+    adminService.reviewActivityProposal(act.id, 'APPROVE');
 
     const beforeStart = new Date(startMs - 2 * 3600 * 1000);
     const { registration } = rpService.registerActivity(studentId, act.id, 'Tham gia', beforeStart);
@@ -159,7 +162,7 @@ describe('RegistrationProofService - Thành viên 3', () => {
 
     // 3. Assert
     expect(visibleAt47h.length).toBe(1);
-    expect(proof.status).toBe('SUBMITTED');
+    expect(proof?.status).toBe('SUBMITTED');
     expect(visibleAt49h.length).toBe(0);
     expect(() =>
       rpService.submitProof(
@@ -187,7 +190,7 @@ describe('RegistrationProofService - Thành viên 3', () => {
       maxParticipants: 10,
       trainingPoints: 7
     });
-    db.prepare("UPDATE activities SET status = 'APPROVED' WHERE id = ?").run(act.id);
+    adminService.reviewActivityProposal(act.id, 'APPROVE');
 
     const { registration } = rpService.registerActivity(
       studentId,
@@ -234,7 +237,7 @@ describe('RegistrationProofService - Thành viên 3', () => {
       maxParticipants: 20,
       trainingPoints: 6
     });
-    db.prepare("UPDATE activities SET status = 'APPROVED' WHERE id = ?").run(act.id);
+    adminService.reviewActivityProposal(act.id, 'APPROVE');
 
     const regRes = rpService.registerActivity(
       studentId,
@@ -302,7 +305,7 @@ describe('RegistrationProofService - Thành viên 3', () => {
       maxParticipants: 1,
       trainingPoints: 5
     });
-    db.prepare("UPDATE activities SET status = 'APPROVED' WHERE id = ?").run(act.id);
+    adminService.reviewActivityProposal(act.id, 'APPROVE');
 
     const reg1 = rpService.registerActivity(studentId, act.id, 'SV1 đăng ký đầu tiên', tJoin);
     rpService.reviewRegistration(managerId, reg1.registration.id, 'APPROVE');
@@ -380,7 +383,7 @@ describe('RegistrationProofService - Thành viên 3', () => {
       maxParticipants: 1,
       trainingPoints: 4
     });
-    db.prepare("UPDATE activities SET status = 'APPROVED' WHERE id = ?").run(act.id);
+    adminService.reviewActivityProposal(act.id, 'APPROVE');
 
     const sv2 = authService.registerStudent({
       email: 'edge2@gmail.com',
@@ -441,7 +444,7 @@ describe('RegistrationProofService - Thành viên 3', () => {
       maxParticipants: 1,
       trainingPoints: 5
     });
-    db.prepare("UPDATE activities SET status = 'APPROVED' WHERE id = ?").run(act.id);
+    adminService.reviewActivityProposal(act.id, 'APPROVE');
 
     const reg1 = rpService.registerActivity(studentId, act.id, 'Slot 1', t0);
     rpService.reviewRegistration(managerId, reg1.registration.id, 'APPROVE');
@@ -501,7 +504,7 @@ describe('RegistrationProofService - Thành viên 3', () => {
       maxParticipants: 10,
       trainingPoints: 5
     });
-    db.prepare("UPDATE activities SET status = 'APPROVED' WHERE id = ?").run(act.id);
+    adminService.reviewActivityProposal(act.id, 'APPROVE');
 
     const regApproved = rpService.registerActivity(studentId, act.id, 'Đã duyệt', tReg);
     rpService.reviewRegistration(managerId, regApproved.registration.id, 'APPROVE');
@@ -608,7 +611,7 @@ describe('RegistrationProofService - Thành viên 3', () => {
       maxParticipants: 20,
       trainingPoints: 5
     });
-    db.prepare("UPDATE activities SET status = 'APPROVED' WHERE id = ?").run(act.id);
+    adminService.reviewActivityProposal(act.id, 'APPROVE');
 
     const sv2 = authService.registerStudent({
       email: 'totp2@gmail.com',
@@ -680,7 +683,7 @@ describe('RegistrationProofService - Thành viên 3', () => {
       maxParticipants: 10,
       trainingPoints: 6
     });
-    db.prepare("UPDATE activities SET status = 'APPROVED' WHERE id = ?").run(act.id);
+    adminService.reviewActivityProposal(act.id, 'APPROVE');
 
     const reg1 = rpService.registerActivity(studentId, act.id, 'SV1', tReg);
     rpService.reviewRegistration(managerId, reg1.registration.id, 'APPROVE');
@@ -727,4 +730,47 @@ describe('RegistrationProofService - Thành viên 3', () => {
     expect(proof.status).toBe('SUBMITTED');
   });
 
+  it('REQUIRE_CHECKIN_FOR_PROOF = 0 & Privacy: Admin tắt yêu cầu điểm danh cho phép nộp minh chứng ngay, và getManagerAttendanceState luôn ẩn Email SV', () => {
+    // 1. Arrange
+    const startMs = new Date('2026-12-22T08:00:00.000Z').getTime();
+    const endMs = new Date('2026-12-22T12:00:00.000Z').getTime();
+    const tReg = new Date(startMs - 48 * 3600 * 1000);
+
+    const act = activityService.createActivity(managerId, {
+      title: 'Hoạt động Tắt Bắt buộc Điểm danh',
+      description: 'Test Admin setting & privacy',
+      coverImage: '/uploads/cover-green-sunday.svg',
+      location: 'Sảnh chính',
+      startTime: new Date(startMs).toISOString(),
+      endTime: new Date(endMs).toISOString(),
+      maxParticipants: 10,
+      trainingPoints: 4
+    });
+    adminService.reviewActivityProposal(act.id, 'APPROVE');
+
+    const reg = rpService.registerActivity(studentId, act.id, 'Tham gia', tReg);
+    rpService.reviewRegistration(managerId, reg.registration.id, 'APPROVE');
+
+    // 2. Act: Admin đổi REQUIRE_CHECKIN_FOR_PROOF = '0' và kiểm tra màn hình Attendance của Quản lý
+    adminService.updateSystemSetting('REQUIRE_CHECKIN_FOR_PROOF', '0');
+    const attendanceState = rpService.getManagerAttendanceState(managerId, act.id, new Date(startMs));
+    const endedList = rpService.getEndedActivitiesForStudent(
+      studentId,
+      new Date(endMs + 1 * 3600 * 1000)
+    ) as Array<Record<string, unknown>>;
+    const proof = rpService.submitProof(
+      studentId,
+      reg.registration.id,
+      '/uploads/proof-sample-1.svg',
+      'Nộp khi Admin đã tắt yêu cầu điểm danh',
+      new Date(endMs + 1 * 3600 * 1000)
+    ) as { status: string };
+
+    // 3. Assert
+    expect(attendanceState.requireCheckInForProof).toBe(false);
+    expect(attendanceState.records.length).toBe(1);
+    expect('email' in attendanceState.records[0]).toBe(false);
+    expect(endedList[0].can_submit_proof).toBe(true);
+    expect(proof.status).toBe('SUBMITTED');
+  });
 });
