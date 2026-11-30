@@ -7,9 +7,73 @@
 
 ## 2. Danh sách Thành viên Nhóm 7 (4 Thành viên)
 | STT | Vai trò | Họ và Tên | MSSV | GitHub | Module phụ trách | Nhánh Git chính |
-| --- | --- | --- | --- | --- | --- | --- |
+| :---: | :--- | :--- | :---: | :--- | :--- | :--- |
 | 1 | **Nhóm trưởng (Scrum Master)** | Nguyễn Đan Giang | `25S1020025` | https://github.com/nguyengiang-ndg | Khung dự án, CI/CD, Auth (OTP Quên MK), Hồ sơ CSV/PDF & Màn hình Quản lý HĐ + Chiếu QR/PIN (`ManagerActivitiesPage`) | `feature/core-auth-users`, `feature/manager-checkin-console` |
 | 2 | Thành viên | Huỳnh Thị Thanh Huyền | `25S1020047` | https://github.com/thanhhuyen270107-source | Trang chủ Guest, Tìm kiếm/Lọc, Chi tiết & Đề xuất Hoạt động tình nguyện | `feature/activities-catalog` |
 | 3 | Thành viên | Nguyễn Ngọc Ánh | `25S1020011` | https://github.com/ngocanh131027-stack | Core Backend Đăng ký/Hủy 24h/Waitlist FIFO/Điểm danh PIN-QR/Minh chứng 48h, Thời khóa biểu SV & Giao diện Nộp/Duyệt Minh chứng | `feature/registrations-checkin-backend`, `feature/student-schedule-proofs` |
 | 4 | Thành viên | Nguyễn Khánh Linh | `25S1020060` | https://github.com/khanhlinhtl07-dotcom | Admin Dashboard, Cấu hình hệ thống, Duyệt TK Quản lý, Duyệt/Hủy Hoạt động, Báo cáo & Thông báo | `feature/admin-reports` |
-<!-- Các thành viên Huyền, Ánh, Linh sẽ tạo nhánh và mở Pull Request thêm dòng của mình vào ngay bên dưới để thực hành Sprint 0 & xử lý Conflict Chương 4 -->
+
+## 3. Tính năng Nổi bật của Hệ thống
+1. **Phân quyền 4 vai trò rõ ràng:** Khách vãng lai (Guest), Sinh viên (`STUDENT`), Quản lý hoạt động (`MANAGER` — phải chờ Admin duyệt), Quản trị viên (`ADMIN`).
+2. **Bảo mật & Khôi phục mật khẩu:** Sinh viên đăng ký bằng email cá nhân hợp lệ và **Mã sinh viên không trùng**; Quản lý xem được thông tin sinh viên **nhưng bị ẩn hoàn toàn Email SV**; **Quên mật khẩu qua mã OTP 6 số gửi email** (SHA-256, giới hạn 60s/lần, tối đa 5 lần thử).
+3. **Quy trình Đăng ký – Hủy 24h – Danh sách chờ FIFO:** Sinh viên đăng ký có lời nhắn & xác nhận; rút đơn ngay khi đang `PENDING`, yêu cầu hủy khi đã `APPROVED` (chặn dưới 24h trước giờ bắt đầu); hoạt động đủ chỗ mở **Danh sách chờ FIFO** tự động gửi thông báo cho người đứng đầu khi có chỗ trống.
+4. **Điểm danh nhanh PIN 6 số / QR Code & Nộp minh chứng 48h:** Quản lý mở phiên điểm danh (mã cố định hoặc tự xoay 60s kiểu TOTP, hỗ trợ chiếu máy chiếu & điểm danh thủ công) để mở khóa quyền nộp ảnh minh chứng trong vòng 48h sau kết thúc và cộng điểm rèn luyện tự động chống trùng.
+5. **Xuất Bảng tổng hợp cuối kỳ:** Sinh viên xem điểm theo học kỳ trên Avatar góc phải và xuất trực tiếp **CSV (Excel UTF-8 BOM)** hoặc **Bản in A4 / Lưu PDF** kèm ảnh minh chứng.
+
+## 4. Công nghệ Sử dụng
+- **Frontend:** React + Vite + TypeScript + Tailwind CSS + Lucide Icons + `qrcode`
+- **Backend:** Node.js (v24) + Express + TypeScript + SQLite (`node:sqlite`) + `nodemailer`
+- **Testing (Chương 4):** Vitest chuẩn **AAA** (`Arrange – Act – Assert`) với **29 Unit Tests** phủ đủ 4 module
+- **CI/CD:** GitHub Actions (`.github/workflows/ci.yml`) tự động chạy Unit Test & Build cho mọi Pull Request vào `main`
+
+## 5. Hướng dẫn Chạy Dự án Cục bộ
+
+### Bước 1: Cài đặt & Chạy Backend (Cổng 4000)
+```bash
+cd backend
+npm install
+npm run dev
+```
+*(Hệ thống tự động khởi tạo CSDL SQLite `backend/data/univolunteer.db` và tạo sẵn duy nhất 1 tài khoản Admin mặc định, không tạo dữ liệu giả).*
+
+### Bước 2: Chạy Unit Test (Chương 4)
+```bash
+cd backend
+npm test
+```
+
+### Bước 3: Cài đặt & Chạy Frontend (Cổng 5173)
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Truy cập trình duyệt tại: `http://localhost:5173`
+
+## 6. Tài khoản Quản trị viên (Admin) Mặc định
+- **Email:** `adminnguyendangiang@gmail.com`
+- **Mật khẩu:** `Giang123@`
+
+*(Sinh viên tự đăng ký trực tiếp bằng email cá nhân thông thường và Mã sinh viên không trùng; Quản lý hoạt động tự đăng ký và chờ Admin duyệt).*
+
+## 7. Triển khai lên Vercel (Node.js 24)
+Dự án đã cấu hình sẵn `vercel.json`, `api/index.ts`, `package.json` (`engines.node: 24.x`) và `.vercelignore`:
+1. Đưa mã nguồn lên GitHub và Import dự án vào **Vercel**.
+2. Trong phần **Environment Variables** trên Vercel, nên thiết lập thêm:
+   - `JWT_SECRET`: một chuỗi bí mật bất kỳ.
+   - `ADMIN_EMAIL` / `ADMIN_PASSWORD` *(nếu muốn đổi thông tin Admin mặc định)*.
+   - Cấu hình gửi Email OTP **Quên mật khẩu** *(chọn 1 trong 2 cách)*:
+     - **Cách 1 (Khuyên dùng - Gmail App Password):**
+       - `SMTP_HOST=smtp.gmail.com`
+       - `SMTP_PORT=465`
+       - `SMTP_USER=<gmail-cua-ban@gmail.com>`
+       - `SMTP_PASS=<mat-khau-ung-dung-16-ky-tu>` *(tạo tại Google Account -> Security -> App passwords)*
+       - `SMTP_FROM="UniVolunteer <gmail-cua-ban@gmail.com>"`
+     - **Cách 2 (Resend API):**
+       - `RESEND_API_KEY=<re_...>`
+   - *Lưu ý khi chạy cục bộ (`localhost`):* Nếu chưa tạo file `.env` có cấu hình SMTP/Resend, hệ thống sẽ tự in mã OTP 6 số ra cửa sổ Terminal của Backend để thuận tiện kiểm thử (không trả OTP qua JSON API). Xem mẫu tại [`.env.example`](.env.example).
+3. Lưu ý về SQLite trên Vercel: Khi chạy trên Vercel Serverless (`VERCEL=1`), dữ liệu được lưu tạm tại `/tmp/univolunteer.db` nên sẽ làm mới khi serverless instance khởi động lại (cold start).
+
+## 8. Tài liệu Phân chia Công việc & Jira Scrum (Theo Hướng dẫn Thực hành Chương 2–4)
+- Hướng dẫn từng bước tạo Repo, làm Conflict mẫu, chia gói file cho 4 thành viên Push/Review/Merge: [`docs/HUONG_DAN_CHIA_FILE_4_THANH_VIEN.md`](docs/HUONG_DAN_CHIA_FILE_4_THANH_VIEN.md)
+- Product Backlog chi tiết (5 Epics, 6 Tasks Sprint 0 + 14 User Stories + 1 Bug + Task Breakdown ước lượng giờ + Kế hoạch Sprint 0, 1 & 2 cho **Jira Scrum** và **GitHub Projects**): [`docs/JIRA_SCRUM_BACKLOG.md`](docs/JIRA_SCRUM_BACKLOG.md)
