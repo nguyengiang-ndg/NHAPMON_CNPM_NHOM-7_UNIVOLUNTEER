@@ -8,7 +8,7 @@
 ## 2. Danh sách Thành viên Nhóm 7 (4 Thành viên)
 | STT | Vai trò | Họ và Tên | MSSV | GitHub | Module phụ trách | Nhánh Git chính |
 | :---: | :--- | :--- | :---: | :--- | :--- | :--- |
-| 1 | **Nhóm trưởng (Scrum Master)** | Nguyễn Đan Giang | `25S1020025` | https://github.com/nguyengiang-ndg | Khung dự án, CI/CD, Auth (OTP Quên MK), Hồ sơ CSV/PDF & Màn hình Quản lý HĐ + Chiếu QR/PIN (`ManagerActivitiesPage`) | `feature/core-auth-users`, `feature/manager-checkin-console` |
+| 1 | **Nhóm trưởng (Scrum Master)** | Nguyễn Đan Giang | `25S1020025` | https://github.com/nguyengiang-ndg | Khung dự án, CI/CD, Auth (OTP Quên MK), Hồ sơ CSV/PDF & Màn hình Quản lý HĐ + Chiếu QR/PIN (`ManagerActivitiesPage`) | `feature/core-auth-user`, `feature/manager-checkin-console` |
 | 2 | Thành viên | Huỳnh Thị Thanh Huyền | `25S1020047` | https://github.com/thanhhuyen270107-source | Trang chủ Guest, Tìm kiếm/Lọc, Chi tiết & Đề xuất Hoạt động tình nguyện | `feature/activities-catalog` |
 | 3 | Thành viên | Nguyễn Ngọc Ánh | `25S1020011` | https://github.com/ngocanh131027-stack | Core Backend Đăng ký/Hủy 24h/Waitlist FIFO/Điểm danh PIN-QR/Minh chứng 48h, Thời khóa biểu SV & Giao diện Nộp/Duyệt Minh chứng | `feature/registrations-checkin-backend`, `feature/student-schedule-proofs` |
 | 4 | Thành viên | Nguyễn Khánh Linh | `25S1020060` | https://github.com/khanhlinhtl07-dotcom | Admin Dashboard, Cấu hình hệ thống, Duyệt TK Quản lý, Duyệt/Hủy Hoạt động, Báo cáo & Thông báo | `feature/admin-reports` |
@@ -74,6 +74,6 @@ Dự án đã cấu hình sẵn `vercel.json`, `api/index.ts`, `package.json` (`
    - *Lưu ý khi chạy cục bộ (`localhost`):* Nếu chưa tạo file `.env` có cấu hình SMTP/Resend, hệ thống sẽ tự in mã OTP 6 số ra cửa sổ Terminal của Backend để thuận tiện kiểm thử (không trả OTP qua JSON API). Xem mẫu tại [`.env.example`](.env.example).
 3. Lưu ý về SQLite trên Vercel: Khi chạy trên Vercel Serverless (`VERCEL=1`), dữ liệu được lưu tạm tại `/tmp/univolunteer.db` nên sẽ làm mới khi serverless instance khởi động lại (cold start).
 
-## 8. Tài liệu Phân chia Công việc & Jira Scrum (Theo Hướng dẫn Thực hành Chương 2–4)
-- Hướng dẫn từng bước tạo Repo, làm Conflict mẫu, chia gói file cho 4 thành viên Push/Review/Merge: [`docs/HUONG_DAN_CHIA_FILE_4_THANH_VIEN.md`](docs/HUONG_DAN_CHIA_FILE_4_THANH_VIEN.md)
-- Product Backlog chi tiết (5 Epics, 6 Tasks Sprint 0 + 14 User Stories + 1 Bug + Task Breakdown ước lượng giờ + Kế hoạch Sprint 0, 1 & 2 cho **Jira Scrum** và **GitHub Projects**): [`docs/JIRA_SCRUM_BACKLOG.md`](docs/JIRA_SCRUM_BACKLOG.md)
+## 8. Quản lý Dự án (Jira Scrum) & Triển khai (Theo Hướng dẫn Thực hành Chương 2–4)
+- **Bảng Jira Scrum (Product Backlog, 5 Epics, User Stories, Subtasks & Labels):** [Jira NHOM7 - UniVolunteer](https://nguyendangiang29032007.atlassian.net/jira/software/projects/NHOM7/boards/5/backlog)
+- **Website triển khai (Vercel):** [https://univolunteer.vercel.app/](https://univolunteer.vercel.app/)
