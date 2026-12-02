@@ -194,3 +194,27 @@ describe('ActivityService - Thành viên 2', () => {
     expect(updated.training_points).toBe(6);
   });
 });
+it('listPublicActivities(): hỗ trợ tìm kiếm tiếng Việt không dấu (kể cả chữ đ/Đ)', () => {
+    // 1. Arrange
+    const start = new Date(Date.now() + 72 * 3600 * 1000).toISOString();
+    const end = new Date(Date.now() + 76 * 3600 * 1000).toISOString();
+    const act = activityService.createActivity(managerId, {
+      title: 'Hiến máu nhân đạo',
+      description: 'Chương trình thiện nguyện vì cộng đồng',
+      coverImage: '/uploads/cover-blood-donation.svg',
+      location: 'Nhà thi đấu trường',
+      startTime: start,
+      endTime: end,
+      maxParticipants: 50,
+      trainingPoints: 8
+    });
+    adminService.reviewActivityProposal(act.id, 'APPROVE');
+    // 2. Act
+    const byTitleNoAccent = activityService.listPublicActivities({ search: 'hien mau nhan dao' });
+    const byLocationNoAccent = activityService.listPublicActivities({ search: 'nha thi dau' });
+    // 3. Assert
+    expect(byTitleNoAccent.length).toBe(1);
+    expect(byTitleNoAccent[0].title).toBe('Hiến máu nhân đạo');
+    expect(byLocationNoAccent.length).toBe(1);
+    expect(byLocationNoAccent[0].id).toBe(act.id);
+  });
