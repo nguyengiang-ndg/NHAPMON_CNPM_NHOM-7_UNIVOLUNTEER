@@ -76,4 +76,4 @@ Dự án đã cấu hình sẵn `vercel.json`, `api/index.ts`, `package.json` (`
 
 ## 8. Quản lý Dự án (Jira Scrum) & Triển khai (Theo Hướng dẫn Thực hành Chương 2–4)
 - **Bảng Jira Scrum (Product Backlog, 5 Epics, User Stories, Subtasks & Labels):** [Jira NHOM7 - UniVolunteer](https://nguyendangiang29032007.atlassian.net/jira/software/projects/NHOM7/boards/5/backlog)
-- **Website triển khai (Vercel):** [https://univolunteer.vercel.app/](https://univolunteer.vercel.app/)
+- **Website triển khai (Vercel):** [https://univolunteer.azurewebsites.net/](https://univolunteer.azurewebsites.net/)
