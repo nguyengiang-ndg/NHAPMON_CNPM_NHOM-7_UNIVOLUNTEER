@@ -9,7 +9,7 @@ import { createActivityRouter } from './routes/activity.routes';
 import { createRegistrationProofRouter } from './routes/registrationProof.routes';
 import { createAdminReportRouter } from './routes/adminReport.routes';
 import { createUploadRouter } from './routes/upload.routes';
-
+import { createSemesterRouter } from './routes/semester.routes';
 export function createApp(db: SqliteDatabase) {
   const app = express();
 
@@ -32,7 +32,7 @@ export function createApp(db: SqliteDatabase) {
   app.use('/api', createActivityRouter(db, authenticate));
   app.use('/api', createRegistrationProofRouter(db, authenticate));
   app.use('/api', createAdminReportRouter(db, authenticate));
-
+app.use('/api', createSemesterRouter(db, authenticate));
   const frontendDistDir = path.resolve(__dirname, '../../frontend/dist');
   if (process.env.VERCEL !== '1' && fs.existsSync(frontendDistDir)) {
     app.use(express.static(frontendDistDir));
