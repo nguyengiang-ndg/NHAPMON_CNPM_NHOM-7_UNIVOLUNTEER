@@ -773,4 +773,100 @@ describe('RegistrationProofService - Thành viên 3', () => {
     expect(endedList[0].can_submit_proof).toBe(true);
     expect(proof.status).toBe('SUBMITTED');
   });
-});
+
+ describe('[UP-10] Edit Registration Note & Withdraw Cancel Request (AAA)', () => {
+    it('updates note_to_manager when PENDING and rejects editing after APPROVED', () => {
+      // Arrange
+      const startMs = Date.now() + 72 * 3600 * 1000;
+      const endMs = Date.now() + 76 * 3600 * 1000;
+      const act = activityService.createActivity(managerId, {
+        title: 'Chiến dịch Mùa hè xanh 2026',
+        description: 'Hỗ trợ địa phương',
+        coverImage: '/uploads/cover-blood-donation.svg',
+        location: 'Huế',
+        startTime: new Date(startMs).toISOString(),
+        endTime: new Date(endMs).toISOString(),
+        maxParticipants: 20,
+        trainingPoints: 8,
+      });
+      adminService.reviewActivityProposal(act.id, 'APPROVE');
+      const reg = rpService.registerActivity(studentId, act.id, 'Lời nhắn ban đầu');
+
+      // Act
+      const updated = rpService.updateRegistrationNote(
+        reg.registration.id,
+        studentId,
+        'Em mang theo áo xanh tình nguyện'
+      ) as { note_to_manager: string | null } | undefined;
+
+      // Assert
+      expect(updated?.note_to_manager).toBe('Em mang theo áo xanh tình nguyện');
+
+      // Arrange & Act & Assert: Chặn sửa lời nhắn sau khi đơn đã APPROVED
+      db.prepare(`UPDATE registrations SET status = 'APPROVED' WHERE id = ?`).run(
+        reg.registration.id
+      );
+      expect(() =>
+        rpService.updateRegistrationNote(reg.registration.id, studentId, 'Sửa sau khi duyệt')
+      ).toThrow();
+    });
+
+    it('withdraws CANCEL_REQUESTED back to APPROVED before activity starts', () => {
+      // Arrange
+      const startMs = Date.now() + 72 * 3600 * 1000;
+      const endMs = Date.now() + 76 * 3600 * 1000;
+      const act = activityService.createActivity(managerId, {
+        title: 'Tiếp sức mùa thi 2026',
+        description: 'Hỗ trợ thí sinh',
+        coverImage: '/uploads/cover-blood-donation.svg',
+        location: 'Điểm thi ĐHSP',
+        startTime: new Date(startMs).toISOString(),
+        endTime: new Date(endMs).toISOString(),
+        maxParticipants: 20,
+        trainingPoints: 8,
+      });
+      adminService.reviewActivityProposal(act.id, 'APPROVE');
+      const reg = rpService.registerActivity(studentId, act.id, 'Em xin tham gia');
+      db.prepare(
+        `UPDATE registrations SET status = 'CANCEL_REQUESTED', cancel_reason = 'Bận việc gia đình' WHERE id = ?`
+      ).run(reg.registration.id);
+
+      // Act
+      const restored = rpService.withdrawCancelRequest(reg.registration.id, studentId) as
+        | { status: string; cancel_reason: string | null }
+        | undefined;
+
+      // Assert
+      expect(restored?.status).toBe('APPROVED');
+      expect(restored?.cancel_reason).toBeNull();
+    });
+
+    it('blocks withdrawing cancel request if activity has already started', () => {
+      // Arrange
+      const startMs = Date.now() + 72 * 3600 * 1000;
+      const endMs = Date.now() + 76 * 3600 * 1000;
+      const act = activityService.createActivity(managerId, {
+        title: 'Chủ nhật xanh 2026',
+        description: 'Dọn vệ sinh môi trường',
+        coverImage: '/uploads/cover-blood-donation.svg',
+        location: 'Công viên Thương Bạc',
+        startTime: new Date(startMs).toISOString(),
+        endTime: new Date(endMs).toISOString(),
+        maxParticipants: 20,
+        trainingPoints: 8,
+      });
+      adminService.reviewActivityProposal(act.id, 'APPROVE');
+      const reg = rpService.registerActivity(studentId, act.id, 'Em xin tham gia');
+      db.prepare(
+        `UPDATE registrations SET status = 'CANCEL_REQUESTED', cancel_reason = 'Bận đột xuất' WHERE id = ?`
+      ).run(reg.registration.id);
+      const afterStart = new Date(startMs + 60 * 1000);
+
+      // Act & Assert
+      expect(() =>
+        rpService.withdrawCancelRequest(reg.registration.id, studentId, afterStart)
+      ).toThrow();
+    });
+  });
+
+ });
