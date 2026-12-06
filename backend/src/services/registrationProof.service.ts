@@ -1584,4 +1584,89 @@ export class RegistrationProofService {
     this.db.prepare('DELETE FROM attendance_records WHERE registration_id = ?').run(registrationId);
     return { message: 'Đã hủy trạng thái điểm danh của sinh viên.' };
   }
+/**
+   * [UP-10] Cho phép sinh viên sửa lời nhắn gửi Quản lý khi đơn vẫn đang ở trạng thái PENDING.
+   */
+  updateRegistrationNote(registrationId: number, studentId: number, noteToManager: string) {
+    const reg = this.db
+      .prepare(`SELECT id, student_id, status FROM registrations WHERE id = ?`)
+      .get(registrationId) as { id: number; student_id: number; status: string } | undefined;
+
+    if (!reg) {
+      throw new AppError('Không tìm thấy đơn đăng ký.', 404);
+    }
+    if (reg.student_id !== studentId) {
+      throw new AppError('Bạn không có quyền chỉnh sửa đơn đăng ký của người khác.', 403);
+    }
+    if (reg.status !== 'PENDING') {
+      throw new AppError('Chỉ được sửa lời nhắn khi đơn đang ở trạng thái chờ duyệt (PENDING).', 400);
+    }
+
+    const cleanedNote = (noteToManager ?? '').trim();
+    if (cleanedNote.length > 500) {
+      throw new AppError('Lời nhắn gửi Quản lý không được vượt quá 500 ký tự.', 400);
+    }
+
+    const nowIso = new Date().toISOString();
+    this.db
+      .prepare(`UPDATE registrations SET note_to_manager = ?, updated_at = ? WHERE id = ?`)
+      .run(cleanedNote || null, nowIso, registrationId);
+
+    return this.db
+      .prepare(`SELECT * FROM registrations WHERE id = ?`)
+      .get(registrationId);
+  }
+
+  /**
+   * [UP-10] Cho phép sinh viên rút lại yêu cầu xin hủy (CANCEL_REQUESTED -> APPROVED)
+   * nếu Quản lý chưa duyệt hủy và hoạt động chưa bắt đầu.
+   */
+  withdrawCancelRequest(registrationId: number, studentId: number, now: Date = new Date()) {
+    const row = this.db
+      .prepare(`
+        SELECT r.id, r.student_id, r.status, a.start_time, a.status AS activity_status
+        FROM registrations r
+        JOIN activities a ON a.id = r.activity_id
+        WHERE r.id = ?
+      `)
+      .get(registrationId) as
+      | {
+          id: number;
+          student_id: number;
+          status: string;
+          start_time: string;
+          activity_status: string;
+        }
+      | undefined;
+
+    if (!row) {
+      throw new AppError('Không tìm thấy đơn đăng ký.', 404);
+    }
+    if (row.student_id !== studentId) {
+      throw new AppError('Bạn không có quyền thao tác trên đơn đăng ký này.', 403);
+    }
+    if (row.status !== 'CANCEL_REQUESTED') {
+      throw new AppError('Chỉ có thể rút lại khi đơn đang ở trạng thái chờ duyệt hủy (CANCEL_REQUESTED).', 400);
+    }
+    if (row.activity_status === 'CANCELLED') {
+      throw new AppError('Hoạt động đã bị hủy nên không thể khôi phục đăng ký.', 400);
+    }
+    if (new Date(row.start_time).getTime() <= now.getTime()) {
+      throw new AppError('Hoạt động đã bắt đầu nên không thể rút lại yêu cầu hủy.', 400);
+    }
+
+    const nowIso = now.toISOString();
+    this.db
+      .prepare(`
+        UPDATE registrations
+        SET status = 'APPROVED', cancel_reason = NULL, updated_at = ?
+        WHERE id = ?
+      `)
+      .run(nowIso, registrationId);
+
+    return this.db
+      .prepare(`SELECT * FROM registrations WHERE id = ?`)
+      .get(registrationId);
+  }
+
 }

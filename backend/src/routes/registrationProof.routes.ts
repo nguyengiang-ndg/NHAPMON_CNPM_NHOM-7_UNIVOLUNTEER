@@ -389,6 +389,47 @@ export function createRegistrationProofRouter(
       }
     }
   );
+  // [UP-10] Sửa lời nhắn đăng ký khi đơn đang PENDING
+  router.patch(
+    '/registrations/:id/note',
+    authenticate,
+    requireRole('STUDENT'),
+    (req: AuthRequest, res, next) => {
+      try {
+        const registrationId = Number(req.params.id);
+        const { note_to_manager } = req.body ?? {};
+        const updated = rpService.updateRegistrationNote(
+          registrationId,
+          req.authUser!.userId,
+          typeof note_to_manager === 'string' ? note_to_manager : ''
+        );
+        res.json({ message: 'Đã cập nhật lời nhắn đăng ký.', registration: updated });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
 
+  // [UP-10] Rút lại yêu cầu xin hủy (CANCEL_REQUESTED -> APPROVED)
+  router.post(
+    '/registrations/:id/withdraw-cancel',
+    authenticate,
+    requireRole('STUDENT'),
+    (req: AuthRequest, res, next) => {
+      try {
+        const registrationId = Number(req.params.id);
+        const updated = rpService.withdrawCancelRequest(
+          registrationId,
+          req.authUser!.userId
+        );
+        res.json({
+          message: 'Đã rút lại yêu cầu xin hủy. Đơn đăng ký trở lại trạng thái đã duyệt.',
+          registration: updated,
+        });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
   return router;
 }

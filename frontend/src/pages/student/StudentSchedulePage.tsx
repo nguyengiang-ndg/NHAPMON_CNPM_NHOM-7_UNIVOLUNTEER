@@ -38,7 +38,37 @@ export const StudentSchedulePage: React.FC = () => {
   } | null>(null);
   const [checkInPin, setCheckInPin] = useState('');
   const [checkInSubmitting, setCheckInSubmitting] = useState(false);
+  // [UP-10] State cho tính năng sửa lời nhắn (PENDING) & rút yêu cầu xin hủy
+  const [editingNoteId, setEditingNoteId] = useState<number | null>(null);
+  const [noteDraft, setNoteDraft] = useState<string>('');
+  const [submittingUp10Id, setSubmittingUp10Id] = useState<number | null>(null);
 
+  const handleSaveRegistrationNote = async (registrationId: number) => {
+    try {
+      setSubmittingUp10Id(registrationId);
+      await apiFetch (`/registrations/${registrationId}/note`, {
+        method: 'PATCH',
+        body: JSON.stringify({ note_to_manager: noteDraft }),
+      });
+      setEditingNoteId(null);
+      await loadSchedule(); // Đổi thành tên hàm tải lại danh sách lịch đang dùng trong file
+    } finally {
+      setSubmittingUp10Id(null);
+    }
+  };
+
+
+  const handleWithdrawCancelRequest = async (registrationId: number) => {
+    try {
+      setSubmittingUp10Id(registrationId);
+      await apiFetch(`/registrations/${registrationId}/withdraw-cancel`, {
+        method: 'POST',
+      });
+      await loadSchedule(); // Đổi thành tên hàm tải lại danh sách lịch đang dùng trong file
+    } finally {
+      setSubmittingUp10Id(null);
+    }
+  };
   const loadSchedule = async () => {
     setLoading(true);
     try {
@@ -424,6 +454,62 @@ export const StudentSchedulePage: React.FC = () => {
                         Gọi SĐT phía trên nếu cần trao đổi gấp
                       </div>
                     </div>
+                  )}
+                   {/* [UP-10] Sửa lời nhắn khi đơn đang PENDING */}
+                  {item.registration_status === 'PENDING' &&
+                    (editingNoteId === item.registration_id ? (
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <input
+                          type="text"
+                          maxLength={500}
+                          value={noteDraft}
+                          onChange={(e) => setNoteDraft(e.target.value)}
+                          placeholder="Nhập lời nhắn gửi Quản lý (tối đa 500 ký tự)..."
+                          className="flex-1 min-w-[200px] rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                        />
+                        <button
+                          type="button"
+                          disabled={submittingUp10Id === item.registration_id}
+                          onClick={() => handleSaveRegistrationNote(item.registration_id)}
+                          className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                        >
+                          Lưu
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingNoteId(null)}
+                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                        >
+                          Đóng
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingNoteId(item.registration_id);
+                          setNoteDraft(
+                            (item as { note_to_manager?: string | null }).note_to_manager ?? ''
+                          );
+                        }}
+                        className="mt-2 px-3 py-1.5 rounded-lg text-xs font-semibold border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100"
+                      >
+                        Sửa lời nhắn
+                      </button>
+                    ))}
+
+                  {/* [UP-10] Rút lại yêu cầu xin hủy khi đang CANCEL_REQUESTED */}
+                  {item.registration_status === 'CANCEL_REQUESTED' && (
+                    <button
+                      type="button"
+                      disabled={submittingUp10Id === item.registration_id}
+                      onClick={() => handleWithdrawCancelRequest(item.registration_id)}
+                      className="mt-2 px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+                    >
+                      {submittingUp10Id === item.registration_id
+                        ? 'Đang khôi phục...'
+                        : 'Hủy yêu cầu rút đơn'}
+                    </button>
                   )}
                 </div>
               </div>
