@@ -11,7 +11,7 @@
 | 1 | **Nhóm trưởng (Scrum Master)** | Nguyễn Đan Giang | `25S1020025` | https://github.com/nguyengiang-ndg | Khung dự án, CI/CD, Auth (OTP Quên MK), Hồ sơ CSV/PDF, Màn hình Quản lý HĐ + Chiếu QR/PIN (`ManagerActivitiesPage`), Thời khóa biểu SV & Giao diện Nộp/Duyệt Minh chứng | `feature/core-auth-user`, `feature/manager-checkin-console`, `feature/student-schedule-proofs`, `feature/student-export-and-privacy-tests` |
 | 2 | Thành viên | Huỳnh Thị Thanh Huyền | `25S1020047` | https://github.com/thanhhuyen270107-source | Module Hoạt động tình nguyện (Review/Merge PR, kiểm thử tích hợp, tìm kiếm tiếng Việt không dấu) | `fix/activities-integration-tests`, `fix/activities-search-diacritics` |
 | 3 | Thành viên | Nguyễn Ngọc Ánh | `25S1020011` | https://github.com/ngocanh131027-stack | Core Backend Đăng ký/Hủy 24h/Waitlist FIFO/Điểm danh PIN-QR/Minh chứng 48h, Tích hợp Trang chủ & Đề xuất HĐ, Sửa lời nhắn & Rút yêu cầu hủy | `feature/registrations-checkin-backend`, `feature/activities-catalog`, `feature/checkin-admin-setting-tests`, `feature/edit-note-withdraw-cancel` |
-| 4 | Thành viên | Nguyễn Khánh Linh | `25S1020060` | https://github.com/khanhlinhtl07-dotcom | Admin Dashboard, Cấu hình hệ thống, Duyệt TK Quản lý, Duyệt/Hủy Hoạt động, Báo cáo & Thông báo | `feature/admin-reports` |
+| 4 | Thành viên | Nguyễn Khánh Linh | `25S1020060` | https://github.com/khanhlinhtl07-dotcom | Admin Dashboard, Cấu hình hệ thống, Duyệt TK Quản lý, Duyệt/Hủy Hoạt động, Báo cáo & Thông báo, Quản lý Học kỳ | `feature/admin-semesters` | `feature/admin-reports` |
 
 ## 3. Tính năng Nổi bật của Hệ thống
 1. **Phân quyền 4 vai trò rõ ràng:** Khách vãng lai (Guest), Sinh viên (`STUDENT`), Quản lý hoạt động (`MANAGER` — phải chờ Admin duyệt), Quản trị viên (`ADMIN`).
