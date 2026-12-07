@@ -193,17 +193,20 @@ describe('ActivityService - Thành viên 2', () => {
     expect(updated.status).toBe('PENDING_APPROVAL');
     expect(updated.training_points).toBe(6);
   });
+
   it('listPublicActivities(): hỗ trợ tìm kiếm tiếng Việt không dấu (bao gồm chữ đ/Đ)', () => {
     // 1. Arrange
-    const manager = authService.registerManager({
+    const mgr = authService.registerManager({
       email: 'manager.diacritics@uni.edu.vn',
-      password: 'Password123!',
       fullName: 'Trần Thị Bích Đào',
-      phone: '0905111222'
-    });
-    const approvedManager = adminService.approveManager(manager.id);
+      dob: '1994-05-15',
+      phone: '0905111222',
+      address: 'Đà Nẵng',
+      password: 'Password123!'
+    }).user;
+    adminService.reviewManagerAccount(mgr.id, 'APPROVE');
 
-    const act = activityService.createActivity(approvedManager.id, {
+    const act = activityService.createActivity(mgr.id, {
       title: 'Chiến dịch Mùa Hè Xanh tại Đà Nẵng',
       description: 'Hoạt động tình nguyện bảo vệ môi trường biển',
       coverImage: '/uploads/cover.svg',
@@ -213,7 +216,7 @@ describe('ActivityService - Thành viên 2', () => {
       maxParticipants: 50,
       trainingPoints: 10
     });
-    adminService.approveActivity(act.id);
+    adminService.reviewActivityProposal(act.id, 'APPROVE');
 
     // 2. Act
     const byTitleNoAccent = activityService.listPublicActivities({ search: 'mua he xanh' });
