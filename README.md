@@ -8,9 +8,9 @@
 ## 2. Danh sách Thành viên Nhóm 7 (4 Thành viên)
 | STT | Vai trò | Họ và Tên | MSSV | GitHub | Module phụ trách | Nhánh Git chính |
 | :---: | :--- | :--- | :---: | :--- | :--- | :--- |
-| 1 | **Nhóm trưởng (Scrum Master)** | Nguyễn Đan Giang | `25S1020025` | https://github.com/nguyengiang-ndg | Khung dự án, CI/CD, Auth (OTP Quên MK), Hồ sơ CSV/PDF & Màn hình Quản lý HĐ + Chiếu QR/PIN (`ManagerActivitiesPage`) | `feature/core-auth-user`, `feature/manager-checkin-console` |
-| 2 | Thành viên | Huỳnh Thị Thanh Huyền | `25S1020047` | https://github.com/thanhhuyen270107-source | Trang chủ Guest, Tìm kiếm/Lọc, Chi tiết & Đề xuất Hoạt động tình nguyện | `feature/activities-catalog` |
-| 3 | Thành viên | Nguyễn Ngọc Ánh | `25S1020011` | https://github.com/ngocanh131027-stack | Core Backend Đăng ký/Hủy 24h/Waitlist FIFO/Điểm danh PIN-QR/Minh chứng 48h, Thời khóa biểu SV & Giao diện Nộp/Duyệt Minh chứng | `feature/registrations-checkin-backend`, `feature/student-schedule-proofs` |
+| 1 | **Nhóm trưởng (Scrum Master)** | Nguyễn Đan Giang | `25S1020025` | https://github.com/nguyengiang-ndg | Khung dự án, CI/CD, Auth (OTP Quên MK), Hồ sơ CSV/PDF, Màn hình Quản lý HĐ + Chiếu QR/PIN (`ManagerActivitiesPage`), Thời khóa biểu SV & Giao diện Nộp/Duyệt Minh chứng | `feature/core-auth-user`, `feature/manager-checkin-console`, `feature/student-schedule-proofs`, `feature/student-export-and-privacy-tests` |
+| 2 | Thành viên | Huỳnh Thị Thanh Huyền | `25S1020047` | https://github.com/thanhhuyen270107-source | Module Hoạt động tình nguyện (Review/Merge PR, kiểm thử tích hợp, tìm kiếm tiếng Việt không dấu) | `fix/activities-integration-tests`, `fix/activities-search-diacritics` |
+| 3 | Thành viên | Nguyễn Ngọc Ánh | `25S1020011` | https://github.com/ngocanh131027-stack | Core Backend Đăng ký/Hủy 24h/Waitlist FIFO/Điểm danh PIN-QR/Minh chứng 48h, Tích hợp Trang chủ & Đề xuất HĐ, Sửa lời nhắn & Rút yêu cầu hủy | `feature/registrations-checkin-backend`, `feature/activities-catalog`, `feature/checkin-admin-setting-tests`, `feature/edit-note-withdraw-cancel` |
 | 4 | Thành viên | Nguyễn Khánh Linh | `25S1020060` | https://github.com/khanhlinhtl07-dotcom | Admin Dashboard, Cấu hình hệ thống, Duyệt TK Quản lý, Duyệt/Hủy Hoạt động, Báo cáo & Thông báo | `feature/admin-reports` |
 
 ## 3. Tính năng Nổi bật của Hệ thống
@@ -23,7 +23,7 @@
 ## 4. Công nghệ Sử dụng
 - **Frontend:** React + Vite + TypeScript + Tailwind CSS + Lucide Icons + `qrcode`
 - **Backend:** Node.js (v24) + Express + TypeScript + SQLite (`node:sqlite`) + `nodemailer`
-- **Testing (Chương 4):** Vitest chuẩn **AAA** (`Arrange – Act – Assert`) với **29 Unit Tests** phủ đủ 4 module
+- **Testing (Chương 4):** Vitest chuẩn **AAA** (`Arrange – Act – Assert`) với **32 Unit Tests** phủ đủ 4 module
 - **CI/CD:** GitHub Actions (`.github/workflows/ci.yml`) tự động chạy Unit Test & Build cho mọi Pull Request vào `main`
 
 ## 5. Hướng dẫn Chạy Dự án Cục bộ
@@ -76,4 +76,4 @@ Dự án đã cấu hình sẵn `vercel.json`, `api/index.ts`, `package.json` (`
 
 ## 8. Quản lý Dự án (Jira Scrum) & Triển khai (Theo Hướng dẫn Thực hành Chương 2–4)
 - **Bảng Jira Scrum (Product Backlog, 5 Epics, User Stories, Subtasks & Labels):** [Jira NHOM7 - UniVolunteer](https://nguyendangiang29032007.atlassian.net/jira/software/projects/NHOM7/boards/5/backlog)
-- **Website triển khai (Vercel):** [https://univolunteer.azurewebsites.net/](https://univolunteer.azurewebsites.net/)
+- **Website triển khai (Azure):** [https://univolunteer.azurewebsites.net/](https://univolunteer.azurewebsites.net/)
