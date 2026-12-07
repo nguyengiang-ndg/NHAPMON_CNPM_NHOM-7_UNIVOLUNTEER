@@ -490,4 +490,39 @@ export class AdminReportService {
   public markAllNotificationsRead(userId: number) {
     this.db.prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ?').run(userId);
   }
+  public exportStudentsSummaryCsv(): string {
+    const students = this.listStudentsForAdmin('').sort(
+      (a, b) => b.total_points - a.total_points
+    );
+
+    const escapeCsv = (value: unknown): string => {
+      const str = String(value ?? '').replace(/"/g, '""');
+      return `"${str}"`;
+    };
+
+    const header = [
+      'MSSV',
+      'Họ và tên',
+      'Email',
+      'Số điện thoại',
+      'Trạng thái',
+      'Số hoạt động đã duyệt',
+      'Tổng điểm rèn luyện'
+    ].join(',');
+
+    const rows = students.map((s) =>
+      [
+        escapeCsv(s.student_code),
+        escapeCsv(s.full_name),
+        escapeCsv(s.email),
+        escapeCsv(s.phone),
+        escapeCsv(s.status),
+        escapeCsv(s.approved_activities_count),
+        escapeCsv(s.total_points)
+      ].join(',')
+    );
+
+    return `\uFEFF${[header, ...rows].join('\r\n')}\r\n`;
+  }
+
 }
