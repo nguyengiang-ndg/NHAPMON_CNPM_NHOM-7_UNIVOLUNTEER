@@ -212,6 +212,24 @@ export function createAdminReportRouter(
       next(err);
     }
   });
+router.get(
+    '/admin/students/export-csv',
+    authenticate,
+    requireRole('ADMIN'),
+    (_req: AuthRequest, res, next) => {
+      try {
+        const csv = arService.exportStudentsSummaryCsv();
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename="bao-cao-diem-sinh-vien.csv"'
+        );
+        res.send(csv);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
 
   return router;
 }
