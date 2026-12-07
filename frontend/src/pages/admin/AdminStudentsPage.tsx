@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Award, Eye, Lock, Search, Unlock, X } from 'lucide-react';
-import { apiFetch } from '../../api/client';
+import { Award, Download, Eye, Lock, Search, Unlock, X } from 'lucide-react';
+import { apiFetch, getStoredToken } from '../../api/client';
 import { StatusBadge } from '../../components/StatusBadge';
 import { User } from '../../types';
 import { formatDateOnly, formatDateTime } from '../../utils/format';
@@ -17,7 +17,7 @@ export const AdminStudentsPage: React.FC = () => {
   const [detail, setDetail] = useState<any | null>(null);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
-
+const [exporting, setExporting] = useState(false);
   const loadStudents = async () => {
     setLoading(true);
     try {
@@ -64,17 +64,52 @@ export const AdminStudentsPage: React.FC = () => {
       setErr(e.message);
     }
   };
-
+const handleExportCsv = async () => {
+    setMsg('');
+    setErr('');
+    setExporting(true);
+    try {
+      const token = getStoredToken();
+      const res = await fetch('/api/admin/students/export-csv', {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (!res.ok) {
+        throw new Error('Không thể xuất file CSV. Vui lòng thử lại.');
+      }
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `bao-cao-sinh-vien-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+      setMsg('Đã xuất báo cáo danh sách sinh viên ra file CSV thành công.');
+    } catch (e: any) {
+      setErr(e.message || 'Lỗi khi xuất báo cáo CSV.');
+    } finally {
+      setExporting(false);
+    }
+  };
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold text-[#1E3A8A]">Quản lý Tài khoản Sinh viên</h1>
-        <p className="text-sm text-slate-600 mt-1">
-          Nhấn vào từng tài khoản sinh viên để xem <strong>tất cả mọi thông tin</strong> của sinh
-          viên đó (Email, MSSV, SĐT, điểm rèn luyện, hoạt động tham gia, minh chứng và báo cáo).
-        </p>
+     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold text-[#1E3A8A]">Quản lý Tài khoản Sinh viên</h1>
+          <p className="text-sm text-slate-600 mt-1">
+            Nhấn vào từng tài khoản sinh viên để xem <strong>tất cả mọi thông tin</strong> của sinh viên đó (Email, MSSV, SĐT, điểm rèn luyện, hoạt động tham gia, minh chứng và báo cáo).
+          </p>
+        </div>
+        <button
+          onClick={handleExportCsv}
+          disabled={exporting}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium disabled:opacity-50 cursor-pointer shrink-0"
+        >
+          <Download className="w-4 h-4" />
+          {exporting ? 'Đang xuất...' : 'Xuất báo cáo CSV'}
+        </button>
       </div>
-
       {msg && (
         <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold">
           {msg}
