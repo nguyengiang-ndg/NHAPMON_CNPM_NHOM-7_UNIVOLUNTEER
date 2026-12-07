@@ -228,6 +228,15 @@ export function initSchema(db: SqliteDatabase): void {
       FOREIGN KEY (session_id) REFERENCES attendance_sessions(id),
       FOREIGN KEY (checked_in_by) REFERENCES users(id)
     );
+CREATE TABLE IF NOT EXISTS semesters (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      start_date TEXT NOT NULL,
+      end_date TEXT NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 
   db.prepare(

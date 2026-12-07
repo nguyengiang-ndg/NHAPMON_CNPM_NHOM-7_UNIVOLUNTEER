@@ -3,7 +3,7 @@ import { Award, CheckCircle2, Flag, Settings, ShieldAlert, UserCheck, Users } fr
 import { apiFetch } from '../../api/client';
 import { DashboardStats } from '../../types';
 import { PageKey } from '../../components/Navbar';
-
+import { SemesterManagerCard } from '../../components/SemesterManagerCard';
 interface Props {
   onNavigate: (page: PageKey) => void;
 }
@@ -196,6 +196,7 @@ export const AdminDashboardPage: React.FC<Props> = ({ onNavigate }) => {
           hồi Báo cáo đều tự động gửi thông báo tức thời tới tài khoản tương ứng.
         </span>
       </div>
+      <SemesterManagerCard />
     </div>
   );
 };
