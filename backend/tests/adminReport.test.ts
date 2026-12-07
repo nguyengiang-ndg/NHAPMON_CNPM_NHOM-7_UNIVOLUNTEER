@@ -141,4 +141,28 @@ describe('AdminReportService - Thành viên 4', () => {
     expect(resolved.status).toBe('RESOLVED');
     expect(resolved.admin_response).toContain('điều chỉnh');
   });
+  it('exportStudentsSummaryCsv(): Xuất file CSV có tiền tố UTF-8 BOM, đủ header và dữ liệu sinh viên', () => {
+    // 1. Arrange
+    authService.registerStudent({
+      email: 'sv.export.csv@gmail.com',
+      studentCode: '21T1020888',
+      fullName: 'Nguyễn Văn Xuất CSV',
+      dob: '2004-05-15',
+      phone: '0911223344',
+      password: 'password123'
+    });
+
+    // 2. Act
+    const csv = adminService.exportStudentsSummaryCsv();
+
+    // 3. Assert
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+    expect(csv).toContain(
+      'MSSV,Họ và tên,Email,Số điện thoại,Trạng thái,Số hoạt động đã duyệt,Tổng điểm rèn luyện'
+    );
+    expect(csv).toContain('"21T1020888"');
+    expect(csv).toContain('"Nguyễn Văn Xuất CSV"');
+    expect(csv).toContain('"sv.export.csv@gmail.com"');
+  });
+
 });
