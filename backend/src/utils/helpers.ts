@@ -125,3 +125,10 @@ export function timingSafePinEqual(provided: string, expected: string): boolean 
   }
   return crypto.timingSafeEqual(providedBuf, expectedBuf);
 }
+export function removeDiacritics(str: string): string {
+  return str
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D');
+}
