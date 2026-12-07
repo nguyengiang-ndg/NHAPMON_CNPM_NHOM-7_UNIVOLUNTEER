@@ -18,6 +18,53 @@ import {
 } from '../utils/helpers';
 import { sanitizeStudentForManager } from './authUser.service';
 
+export interface DeadlineAlertStatus {
+  hoursRemaining: number;
+  isUrgent: boolean;
+  isExpired: boolean;
+}
+
+/**
+ * [UP-12] Đánh giá trạng thái đếm ngược hạn nộp minh chứng (cửa sổ 48h, cảnh báo khẩn < 6h).
+ */
+export function evaluateProofDeadlineAlert(
+  activityEndTime: string | Date,
+  windowHours = 48,
+  urgentThresholdHours = 6,
+  now: Date = new Date()
+): DeadlineAlertStatus {
+  const deadlineMs = new Date(activityEndTime).getTime() + windowHours * 60 * 60 * 1000;
+  const remainingHours = (deadlineMs - now.getTime()) / (60 * 60 * 1000);
+  if (remainingHours <= 0) {
+    return { hoursRemaining: 0, isUrgent: false, isExpired: true };
+  }
+  return {
+    hoursRemaining: Number(remainingHours.toFixed(2)),
+    isUrgent: remainingHours < urgentThresholdHours,
+    isExpired: false,
+  };
+}
+
+/**
+ * [UP-12] Tính số giờ còn lại tới mốc khóa hủy 24h trước giờ bắt đầu hoạt động.
+ */
+export function evaluateCancelCutoffCountdown(
+  activityStartTime: string | Date,
+  cutoffHours = 24,
+  now: Date = new Date()
+): { hoursUntilLock: number; isLocked: boolean; isNearLock: boolean } {
+  const lockAtMs = new Date(activityStartTime).getTime() - cutoffHours * 60 * 60 * 1000;
+  const hoursUntilLock = (lockAtMs - now.getTime()) / (60 * 60 * 1000);
+  if (hoursUntilLock <= 0) {
+    return { hoursUntilLock: 0, isLocked: true, isNearLock: false };
+  }
+  return {
+    hoursUntilLock: Number(hoursUntilLock.toFixed(2)),
+    isLocked: false,
+    isNearLock: hoursUntilLock <= 24,
+  };
+}
+
 export class RegistrationProofService {
   constructor(private readonly db: SqliteDatabase) {}
 
@@ -1668,5 +1715,40 @@ export class RegistrationProofService {
       .prepare(`SELECT * FROM registrations WHERE id = ?`)
       .get(registrationId);
   }
+   /**
+   * [UP-12] Lọc danh sách các hoạt động đã kết thúc mà sinh viên chưa hoàn tất minh chứng
+   * và còn dưới 6 giờ trước hạn chót 48h.
+   */
+  getUrgentProofActivitiesForStudent(studentId: number, now: Date = new Date()) {
+    const rawResult = this.getEndedActivitiesForStudent(studentId) as unknown;
+    const endedList = (
+      Array.isArray(rawResult)
+        ? rawResult
+        : (rawResult as { activities?: unknown[]; items?: unknown[] })?.activities ??
+          (rawResult as { activities?: unknown[]; items?: unknown[] })?.items ??
+          []
+    ) as Array<{
+      end_time: string;
+      proof_status?: string | null;
+      proof?: { status?: string | null } | null;
+      [key: string]: unknown;
+    }>;
+
+    return endedList
+      .map((item) => ({
+        ...item,
+        deadline_alert: evaluateProofDeadlineAlert(item.end_time, 48, 6, now),
+      }))
+      .filter((item) => {
+        const currentProofStatus = item.proof_status ?? item.proof?.status ?? null;
+        return (
+          item.deadline_alert.isUrgent &&
+          currentProofStatus !== 'SUBMITTED' &&
+          currentProofStatus !== 'CONFIRMED'
+        );
+      });
+  }
+
+
 
 }
