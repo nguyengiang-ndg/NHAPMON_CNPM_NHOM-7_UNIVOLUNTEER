@@ -193,4 +193,39 @@ describe('ActivityService - Thành viên 2', () => {
     expect(updated.status).toBe('PENDING_APPROVAL');
     expect(updated.training_points).toBe(6);
   });
+
+  it('listPublicActivities(): hỗ trợ tìm kiếm tiếng Việt không dấu (bao gồm chữ đ/Đ)', () => {
+    // 1. Arrange
+    const mgr = authService.registerManager({
+      email: 'manager.diacritics@uni.edu.vn',
+      fullName: 'Trần Thị Bích Đào',
+      dob: '1994-05-15',
+      phone: '0905111222',
+      address: 'Đà Nẵng',
+      password: 'Password123!'
+    }).user;
+    adminService.reviewManagerAccount(mgr.id, 'APPROVE');
+
+    const act = activityService.createActivity(mgr.id, {
+      title: 'Chiến dịch Mùa Hè Xanh tại Đà Nẵng',
+      description: 'Hoạt động tình nguyện bảo vệ môi trường biển',
+      coverImage: '/uploads/cover.svg',
+      location: 'Quận Sơn Trà, Đà Nẵng',
+      startTime: '2099-07-10T08:00:00.000Z',
+      endTime: '2099-07-10T17:00:00.000Z',
+      maxParticipants: 50,
+      trainingPoints: 10
+    });
+    adminService.reviewActivityProposal(act.id, 'APPROVE');
+
+    // 2. Act
+    const byTitleNoAccent = activityService.listPublicActivities({ search: 'mua he xanh' });
+    const byDLetterNoAccent = activityService.listPublicActivities({ search: 'da nang' });
+    const byManagerNoAccent = activityService.listPublicActivities({ search: 'bich dao' });
+
+    // 3. Assert
+    expect(byTitleNoAccent.some((a) => a.id === act.id)).toBe(true);
+    expect(byDLetterNoAccent.some((a) => a.id === act.id)).toBe(true);
+    expect(byManagerNoAccent.some((a) => a.id === act.id)).toBe(true);
+  });
 });
