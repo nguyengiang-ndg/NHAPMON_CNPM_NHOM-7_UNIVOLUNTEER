@@ -524,5 +524,58 @@ export class AdminReportService {
 
     return `\uFEFF${[header, ...rows].join('\r\n')}\r\n`;
   }
+public sendBroadcastNotification(
+    title: string,
+    message: string,
+    targetRole: string
+  ) {
+    const cleanTitle = title?.trim();
+    const cleanMessage = message?.trim();
 
+    if (!cleanTitle || !cleanMessage) {
+      throw new Error('Tiêu đề và nội dung thông báo không được để trống');
+    }
+
+    const validRoles = ['ALL', 'STUDENT', 'MANAGER'];
+    if (!validRoles.includes(targetRole)) {
+      throw new Error('Đối tượng nhận thông báo không hợp lệ');
+    }
+
+    const recipients =
+      targetRole === 'ALL'
+        ? (this.db.prepare('SELECT id FROM users').all() as Array<{ id: number }>)
+        : (this.db
+            .prepare('SELECT id FROM users WHERE role = ?')
+            .all(targetRole) as Array<{ id: number }>);
+
+    const insertBroadcast = this.db.prepare(`
+      INSERT INTO broadcast_notifications (title, message, target_role)
+      VALUES (?, ?, ?)
+    `);
+
+    const insertNotif = this.db.prepare(`
+      INSERT INTO notifications (user_id, title, message, type, is_read)
+      VALUES (?, ?, ?, 'INFO', 0)
+    `);
+
+    this.db.exec('BEGIN');
+    try {
+      const info = insertBroadcast.run(cleanTitle, cleanMessage, targetRole);
+      for (const u of recipients) {
+        insertNotif.run(
+          u.id,
+          `[Thông báo hệ thống] ${cleanTitle}`,
+          `[Thông báo hệ thống] ${cleanTitle}: ${cleanMessage}`
+        );
+      }
+      this.db.exec('COMMIT');
+      return {
+        broadcastId: Number(info.lastInsertRowid),
+        sentCount: recipients.length
+      };
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+  }
 }
