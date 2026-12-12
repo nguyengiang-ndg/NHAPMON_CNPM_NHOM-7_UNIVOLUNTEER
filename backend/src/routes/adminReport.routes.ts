@@ -230,6 +230,29 @@ router.get(
       }
     }
   );
-
+router.post(
+    '/admin/broadcasts',
+    authenticate,
+    requireRole('ADMIN'),
+    (req: AuthRequest, res) => {
+      try {
+        const { title, message, targetRole } = req.body as {
+          title: string;
+          message: string;
+          targetRole: string;
+        };
+        const result = arService.sendBroadcastNotification(title, message, targetRole);
+        res.status(201).json({
+          success: true,
+          message: `Đã gửi thông báo đến ${result.sentCount} người dùng.`,
+          data: result
+        });
+      } catch (err: unknown) {
+        const errMsg =
+          err instanceof Error ? err.message : 'Không thể gửi thông báo toàn trường.';
+        res.status(400).json({ success: false, message: errMsg });
+      }
+    }
+  );
   return router;
 }
