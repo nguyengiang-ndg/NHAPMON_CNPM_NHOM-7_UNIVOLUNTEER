@@ -70,12 +70,13 @@ const handleExportCsv = async () => {
     setExporting(true);
     try {
       const token = getStoredToken();
-      const res = await fetch('/api/admin/students/export-csv', {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
-      });
-      if (!res.ok) {
-        throw new Error('Không thể xuất file CSV. Vui lòng thử lại.');
-      }
+      const res = await fetch('http://localhost:4000/api/admin/students/export-csv', {
+     headers: token ? { Authorization: `Bearer ${token}` } : {}
+   });
+   if (!res.ok) {
+     const errData = await res.json().catch(() => null);
+     throw new Error(errData?.message || `Lỗi ${res.status}: Không thể xuất file CSV.`);
+   }
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
