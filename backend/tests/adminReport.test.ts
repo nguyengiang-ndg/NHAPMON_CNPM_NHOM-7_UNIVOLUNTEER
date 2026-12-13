@@ -164,5 +164,29 @@ describe('AdminReportService - Thành viên 4', () => {
     expect(csv).toContain('"Nguyễn Văn Xuất CSV"');
     expect(csv).toContain('"sv.export.csv@gmail.com"');
   });
+it('sendBroadcastNotification(): Phát thông báo tới đúng nhóm đối tượng chỉ định', () => {
+    // 1. Arrange
+    const sv = authService.registerStudent({
+      email: 'sv.broadcast@gmail.com',
+      studentCode: '21T1020999',
+      fullName: 'Nguyễn Văn Nhận Thông Báo',
+      dob: '2004-08-20',
+      phone: '0912345678',
+      password: 'password123'
+    }).user;
+    const title = 'Bảo trì máy chủ';
+    const msg = 'Hệ thống bảo trì lúc 0h';
 
+    // 2. Act
+    const result = adminService.sendBroadcastNotification(title, msg, 'STUDENT');
+
+    // 3. Assert
+    expect(result.broadcastId).toBeGreaterThan(0);
+    expect(result.sentCount).toBeGreaterThan(0);
+    const notifs = adminService.getNotifications(sv.id) as Array<{
+      title: string;
+      message: string;
+    }>;
+    expect(notifs.some((n) => n.message.includes('Bảo trì máy chủ'))).toBe(true);
+  });
 });

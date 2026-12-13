@@ -4,6 +4,7 @@ import { apiFetch } from '../../api/client';
 import { DashboardStats } from '../../types';
 import { PageKey } from '../../components/Navbar';
 import { SemesterManagerCard } from '../../components/SemesterManagerCard';
+import { BroadcastModal } from '../../components/BroadcastModal';
 interface Props {
   onNavigate: (page: PageKey) => void;
 }
@@ -13,6 +14,8 @@ export const AdminDashboardPage: React.FC<Props> = ({ onNavigate }) => {
   const [settings, setSettings] = useState<Array<{ key: string; value: string; description: string }>>([]);
   const [editValues, setEditValues] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState('');
+  const [showBroadcast, setShowBroadcast] = useState(false);
+const [broadcastMsg, setBroadcastMsg] = useState('');
   const [err, setErr] = useState('');
 
   const loadData = async () => {
@@ -194,6 +197,40 @@ export const AdminDashboardPage: React.FC<Props> = ({ onNavigate }) => {
         <span>
           <strong>Ghi chú vận hành:</strong> Mọi thao tác duyệt Quản lý, duyệt/hủy Hoạt động và phản
           hồi Báo cáo đều tự động gửi thông báo tức thời tới tài khoản tương ứng.
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-800">
+              Thông báo toàn trường (Broadcast)
+            </h3>
+            <p className="text-sm text-slate-500">
+              Gửi thông báo hệ thống một lần tới toàn bộ sinh viên hoặc quản lý qua chuông thông báo.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowBroadcast(true)}
+            className="rounded-xl bg-[#1E3A8A] px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+          >
+            Soạn thông báo mới
+          </button>
+        </div>
+        {broadcastMsg && (
+          <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+            {broadcastMsg}
+          </div>
+        )}
+      </div>
+
+      <BroadcastModal
+        isOpen={showBroadcast}
+        onClose={() => setShowBroadcast(false)}
+        onSuccess={(text) => {
+          setErr('');
+          setMsg(text);
+          setBroadcastMsg(text);
+        }}
+      />
         </span>
       </div>
       <SemesterManagerCard />
