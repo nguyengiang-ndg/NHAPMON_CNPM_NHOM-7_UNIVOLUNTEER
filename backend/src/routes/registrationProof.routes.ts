@@ -431,5 +431,20 @@ export function createRegistrationProofRouter(
       }
     }
   );
+   // [UP-12] Lấy danh sách hoạt động còn dưới 6 giờ hạn nộp minh chứng
+  router.get(
+    '/proofs/student/urgent',
+    authenticate,
+    requireRole('STUDENT'),
+    (req: AuthRequest, res, next) => {
+      try {
+        const items = rpService.getUrgentProofActivitiesForStudent(req.authUser!.userId);
+        res.json({ urgent_count: items.length, items });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
   return router;
 }

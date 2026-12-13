@@ -1,6 +1,6 @@
 import type { SqliteDatabase } from '../db/database';
 import { ActivityRecord, AppError } from '../types/models';
-import { escapeCsvCell } from '../utils/helpers';
+import { escapeCsvCell, removeDiacritics } from '../utils/helpers';
 import { sanitizeStudentForManager } from './authUser.service';
 
 export interface CreateActivityInput {
@@ -59,7 +59,7 @@ export class ActivityService {
       .all() as Array<Record<string, unknown>>;
 
     const nowMs = now.getTime();
-    const searchLower = filter.search?.trim().toLowerCase() || '';
+    const searchLower = removeDiacritics(filter.search?.trim() || '').toLowerCase();
     const minPoints = filter.minPoints !== undefined ? Number(filter.minPoints) : 0;
 
     return rows
@@ -95,7 +95,7 @@ export class ActivityService {
         }
         if (searchLower) {
           const record = item as Record<string, unknown>;
-          const hay = `${record.title} ${record.location} ${record.description} ${record.manager_name}`.toLowerCase();
+          const hay = removeDiacritics(`${record.title} ${record.location} ${record.description} ${record.manager_name}`).toLowerCase();
           if (!hay.includes(searchLower)) {
             return false;
           }

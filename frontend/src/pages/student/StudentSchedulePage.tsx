@@ -17,6 +17,14 @@ import { useAuth } from '../../contexts/AuthContext';
 import { ScheduleItem, WaitlistItem } from '../../types';
 import { formatDateTime } from '../../utils/format';
 
+function formatLockCountdownLabel(startTime: string, cutoffHours = 24): string | null {
+  const lockMs = new Date(startTime).getTime() - cutoffHours * 60 * 60 * 1000;
+  const diffMinutes = Math.floor((lockMs - Date.now()) / 60000);
+  if (diffMinutes <= 0) return null;
+  const hours = Math.floor(diffMinutes / 60);
+  const mins = diffMinutes % 60;
+  return `Còn ${hours}h ${mins}p trước mốc khóa hủy ${cutoffHours}h`;
+}
 export const StudentSchedulePage: React.FC = () => {
   const { refreshUserData, pendingCheckIn, setPendingCheckIn } = useAuth();
   const [items, setItems] = useState<ScheduleItem[]>([]);
@@ -500,6 +508,10 @@ export const StudentSchedulePage: React.FC = () => {
 
                   {/* [UP-10] Rút lại yêu cầu xin hủy khi đang CANCEL_REQUESTED */}
                   {item.registration_status === 'CANCEL_REQUESTED' && (
+                 
+
+                    
+                    
                     <button
                       type="button"
                       disabled={submittingUp10Id === item.registration_id}
@@ -511,6 +523,13 @@ export const StudentSchedulePage: React.FC = () => {
                         : 'Hủy yêu cầu rút đơn'}
                     </button>
                   )}
+                    {/* [UP-12] Nhãn đếm ngược mốc khóa hủy 24h cho đơn đã duyệt */}
+                  {item.registration_status === 'APPROVED' &&
+                    formatLockCountdownLabel(item.start_time, cancelCutoffHours) && (
+                      <span className="mt-2 inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 border border-amber-200">
+                        {formatLockCountdownLabel(item.start_time, cancelCutoffHours)}
+                      </span>
+                    )}
                 </div>
               </div>
             );
@@ -518,6 +537,7 @@ export const StudentSchedulePage: React.FC = () => {
         </div>
       )}
 
+                   
       {/* Danh sách chờ chỗ trống */}
       {waitlists.length > 0 && (
         <section className="space-y-4 pt-2">

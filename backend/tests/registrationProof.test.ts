@@ -4,6 +4,7 @@ import { AuthUserService } from '../src/services/authUser.service';
 import { ActivityService } from '../src/services/activity.service';
 import { AdminReportService } from '../src/services/adminReport.service';
 import { RegistrationProofService } from '../src/services/registrationProof.service';
+import { evaluateProofDeadlineAlert, evaluateCancelCutoffCountdown } from '../src/services/registrationProof.service';
 
 describe('RegistrationProofService - Thành viên 3', () => {
   let db: SqliteDatabase;
@@ -870,3 +871,51 @@ describe('RegistrationProofService - Thành viên 3', () => {
   });
 
  });
+ describe('[UP-12] Proof 6h Urgency & 24h Cancel Lock Countdown (AAA)', () => {
+  it('flags proof as urgent when 5 hours remain before 48h deadline', () => {
+    // Arrange
+    const endTime = new Date('2026-12-10T10:00:00.000Z');
+    const nowAt43h = new Date(endTime.getTime() + 43 * 60 * 60 * 1000); // Còn 5h
+
+    // Act
+    const alert = evaluateProofDeadlineAlert(endTime, 48, 6, nowAt43h);
+
+    // Assert
+    expect(alert.isExpired).toBe(false);
+    expect(alert.isUrgent).toBe(true);
+    expect(alert.hoursRemaining).toBe(5);
+  });
+
+  it('does not flag proof as urgent when 10 hours remain before 48h deadline', () => {
+    // Arrange
+    const endTime = new Date('2026-12-10T10:00:00.000Z');
+    const nowAt38h = new Date(endTime.getTime() + 38 * 60 * 60 * 1000); // Còn 10h
+
+    // Act
+    const alert = evaluateProofDeadlineAlert(endTime, 48, 6, nowAt38h);
+
+    // Assert
+    expect(alert.isExpired).toBe(false);
+    expect(alert.isUrgent).toBe(false);
+    expect(alert.hoursRemaining).toBe(10);
+  });
+
+  it('calculates 24h cancel cutoff countdown accurately before and after lock boundary', () => {
+    // Arrange
+    const startTime = new Date('2026-12-20T08:00:00.000Z');
+    const at25hBefore = new Date(startTime.getTime() - 25 * 60 * 60 * 1000);
+    const at23hBefore = new Date(startTime.getTime() - 23 * 60 * 60 * 1000);
+
+    // Act
+    const beforeLock = evaluateCancelCutoffCountdown(startTime, 24, at25hBefore);
+    const afterLock = evaluateCancelCutoffCountdown(startTime, 24, at23hBefore);
+
+    // Assert
+    expect(beforeLock.isLocked).toBe(false);
+    expect(beforeLock.hoursUntilLock).toBe(1);
+    expect(afterLock.isLocked).toBe(true);
+    expect(afterLock.hoursUntilLock).toBe(0);
+  });
+});
+
+

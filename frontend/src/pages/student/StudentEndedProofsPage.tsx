@@ -8,16 +8,20 @@ import { formatDateTime, formatRemainingTime } from '../../utils/format';
 export const StudentEndedProofsPage: React.FC = () => {
   const [activities, setActivities] = useState<EndedActivityForStudent[]>([]);
   const [proofWindowHours, setProofWindowHours] = useState<number>(48);
+  const [showUrgentOnly, setShowUrgentOnly] = useState(false);
   const [requireCheckInForProof, setRequireCheckInForProof] = useState<boolean>(true);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
-
+  
   const [selected, setSelected] = useState<EndedActivityForStudent | null>(null);
   const [imageUrl, setImageUrl] = useState('');
   const [description, setDescription] = useState('');
   const [uploadingFile, setUploadingFile] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  
+
+
 
   const loadEnded = async () => {
     setLoading(true);
@@ -107,7 +111,20 @@ export const StudentEndedProofsPage: React.FC = () => {
           </div>
         </div>
       </div>
-
+{/* [UP-12] Nút bật/tắt lọc các hoạt động sắp hết hạn nộp minh chứng (< 6h) */}
+      <div className="flex items-center justify-end">
+        <button
+          type="button"
+          onClick={() => setShowUrgentOnly((prev) => !prev)}
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition ${
+            showUrgentOnly
+              ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+              : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+          }`}
+        >
+          {showUrgentOnly ? 'Đang lọc: Sắp hết hạn (< 6h)' : 'Lọc sắp hết hạn (< 6h)'}
+        </button>
+      </div>
       {msg && (
         <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-semibold">
           {msg}
@@ -127,11 +144,38 @@ export const StudentEndedProofsPage: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {activities.map((item) => {
+                  {activities
+          .filter((item) => {
+            if (!showUrgentOnly) return true;
+            const status =
+              (item as { proof_status?: string | null; proof?: { status?: string | null } | null })
+                .proof_status ??
+              (item as { proof?: { status?: string | null } | null }).proof?.status;
+            return (
+              item.remaining_ms > 0 &&
+              item.remaining_ms < 6 * 60 * 60 * 1000 &&
+              status !== 'SUBMITTED' &&
+              status !== 'CONFIRMED'
+            );
+          })
+          .map((item) => {
             const windowMs = proofWindowHours * 60 * 60 * 1000;
             const pctLeft = Math.min(
               100,
               Math.max(4, Math.round((item.remaining_ms / windowMs) * 100))
+            );
+            const status =
+              (item as { proof_status?: string | null; proof?: { status?: string | null } | null })
+                .proof_status ??
+              (item as { proof?: { status?: string | null } | null }).proof?.status;
+            const isUrgentUnder6h =
+              item.remaining_ms > 0 &&
+              item.remaining_ms < 6 * 60 * 60 * 1000 &&
+              status !== 'SUBMITTED' &&
+              status !== 'CONFIRMED';
+            const hoursLeftLabel = Math.max(
+              1,
+              Math.ceil(item.remaining_ms / (60 * 60 * 1000))
             );
             return (
               <div
@@ -145,6 +189,12 @@ export const StudentEndedProofsPage: React.FC = () => {
                       alt={item.title}
                       className="w-full h-full object-cover"
                     />
+                        {isUrgentUnder6h && (
+                  <span className="absolute top-3 right-3 rounded-full bg-rose-600 px-3 py-1 text-xs font-bold text-white shadow">
+                    Còn {hoursLeftLabel} giờ — Nộp gấp
+                  </span>
+                )}
+
                     <div className="font-mono-data absolute top-3 left-3 px-3 py-1 rounded-full bg-amber-500 text-white text-xs font-bold shadow flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5" />
                       {formatRemainingTime(item.remaining_ms)}
