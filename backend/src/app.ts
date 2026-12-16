@@ -10,10 +10,40 @@ import { createRegistrationProofRouter } from './routes/registrationProof.routes
 import { createAdminReportRouter } from './routes/adminReport.routes';
 import { createUploadRouter } from './routes/upload.routes';
 import { createSemesterRouter } from './routes/semester.routes';
+const DEFAULT_CORS_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173'];
+
+function resolveCorsOrigins(): string[] {
+  const raw = process.env.CORS_ORIGINS;
+  if (!raw || !raw.trim()) {
+    return DEFAULT_CORS_ORIGINS;
+  }
+  return raw
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/$/, ''))
+    .filter(Boolean);
+}
+
 export function createApp(db: SqliteDatabase) {
   const app = express();
 
-  app.use(cors());
+    const allowedOrigins = resolveCorsOrigins();
+  app.use(
+    cors({
+      origin(origin, callback) {
+        // Không có Origin: curl, gọi nội bộ hoặc cùng nguồn gốc
+        if (!origin) {
+          callback(null, true);
+          return;
+        }
+        callback(null, allowedOrigins.includes(origin));
+      },
+      credentials: false,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+      maxAge: 600
+    })
+  );
+
   app.use(express.json({ limit: '5mb' }));
 
   const uploadsDir = path.resolve(__dirname, '../uploads');
