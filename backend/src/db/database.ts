@@ -77,7 +77,7 @@ export function initSchema(db: SqliteDatabase): void {
       address TEXT,
       avatar_url TEXT,
       reject_reason TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours'))
     );
 
     CREATE TABLE IF NOT EXISTS activities (
@@ -242,7 +242,7 @@ CREATE TABLE IF NOT EXISTS semesters (
   title TEXT NOT NULL,
   message TEXT NOT NULL,
   target_role TEXT NOT NULL CHECK(target_role IN ('ALL', 'STUDENT', 'MANAGER')),
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  created_at DATETIME DEFAULT (datetime('now', '+7 hours'))
 );
   `);
 
