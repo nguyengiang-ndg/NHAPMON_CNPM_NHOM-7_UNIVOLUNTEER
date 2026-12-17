@@ -133,7 +133,7 @@ export function initSchema(db: SqliteDatabase): void {
       registration_id INTEGER NOT NULL UNIQUE,
       points INTEGER NOT NULL,
       semester TEXT NOT NULL,
-      awarded_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours'))
+      awarded_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       FOREIGN KEY (student_id) REFERENCES users(id),
       FOREIGN KEY (activity_id) REFERENCES activities(id),
       FOREIGN KEY (registration_id) REFERENCES registrations(id)
