@@ -496,8 +496,12 @@ export class AdminReportService {
     );
 
     const escapeCsv = (value: unknown): string => {
-      const str = String(value ?? '').replace(/"/g, '""');
-      return `"${str}"`;
+      let str = String(value ?? '');
+      if (/^[ \t\r\n]*[=+\-@]/.test(str)) {
+        str = `'${str}`;
+      }
+      const escaped = str.replace(/"/g, '""');
+      return `"${escaped}"`;
     };
 
     const header = [
