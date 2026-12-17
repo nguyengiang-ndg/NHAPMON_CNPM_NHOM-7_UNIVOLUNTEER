@@ -3,9 +3,20 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { UserRole } from '../types/models';
 
-function getJwtSecret(): string {
-  return process.env.JWT_SECRET || 'univolunteer-super-secret-dev-key-2026';
+export function requireJwtSecret(): string {
+  const secret = process.env.JWT_SECRET?.trim();
+  if (!secret) {
+    throw new Error(
+      'Thiếu biến môi trường JWT_SECRET. Hãy sao chép .env.example thành .env và đặt một chuỗi bí mật dài tối thiểu 32 ký tự (ví dụ sinh bằng lệnh: openssl rand -hex 32).'
+    );
+  }
+  return secret;
 }
+
+function getJwtSecret(): string {
+  return requireJwtSecret();
+}
+
 
 export interface JwtPayload {
   userId: number;

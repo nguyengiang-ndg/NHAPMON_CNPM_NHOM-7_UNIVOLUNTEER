@@ -3,7 +3,7 @@ import path from 'node:path';
 import { getDb } from './db/database';
 import { ensureAdminAccount } from './db/seed';
 import { createApp } from './app';
-
+import { requireJwtSecret } from './utils/helpers';
 function loadLocalEnvFiles(): void {
   const candidates = [
     path.resolve(process.cwd(), '.env'),
@@ -36,7 +36,7 @@ function loadLocalEnvFiles(): void {
 }
 
 loadLocalEnvFiles();
-
+requireJwtSecret();
 const PORT = Number(process.env.PORT || 4000);
 
 const db = getDb();

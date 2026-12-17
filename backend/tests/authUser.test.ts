@@ -15,10 +15,11 @@ describe('AuthUserService - Thành viên 1 (Scrum Master)', () => {
     authService = new AuthUserService(db);
   });
 
-  it('ensureAdminAccount(): tạo duy nhất tài khoản Admin adminnguyendangiang@gmail.com / Giang123@', () => {
+    it('ensureAdminAccount(): tạo duy nhất tài khoản Admin từ biến ADMIN_PASSWORD', () => {
     // 1. Arrange & 2. Act
+    const adminPassword = process.env.ADMIN_PASSWORD as string;
     ensureAdminAccount(db);
-    const adminLogin = authService.login('adminnguyendangiang@gmail.com', 'Giang123@');
+    const adminLogin = authService.login('adminnguyendangiang@gmail.com', adminPassword);
 
     // 3. Assert
     expect(adminLogin.user.role).toBe('ADMIN');

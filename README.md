@@ -8,10 +8,10 @@
 ## 2. Danh sách Thành viên Nhóm 7 (4 Thành viên)
 | STT | Vai trò | Họ và Tên | MSSV | GitHub | Module phụ trách | Nhánh Git chính |
 | :---: | :--- | :--- | :---: | :--- | :--- | :--- |
-| 1 | **Nhóm trưởng (Scrum Master)** | Nguyễn Đan Giang | `25S1020025` | https://github.com/nguyengiang-ndg | Khung dự án, CI/CD, Auth (OTP Quên MK), Hồ sơ CSV/PDF, Màn hình Quản lý HĐ + Chiếu QR/PIN (`ManagerActivitiesPage`), Thời khóa biểu SV & Giao diện Nộp/Duyệt Minh chứng | `feature/core-auth-user`, `feature/manager-checkin-console`, `feature/student-schedule-proofs`, `feature/student-export-and-privacy-tests` |
-| 2 | Thành viên | Huỳnh Thị Thanh Huyền | `25S1020047` | https://github.com/thanhhuyen270107-source | Module Hoạt động tình nguyện (Review/Merge PR, kiểm thử tích hợp, tìm kiếm tiếng Việt không dấu) | `fix/activities-integration-tests`, `fix/activities-search-diacritics` |
-| 3 | Thành viên | Nguyễn Ngọc Ánh | `25S1020011` | https://github.com/ngocanh131027-stack | Core Backend Đăng ký/Hủy 24h/Waitlist FIFO/Điểm danh PIN-QR/Minh chứng 48h, Tích hợp Trang chủ & Đề xuất HĐ, Sửa lời nhắn & Rút yêu cầu hủy | `feature/registrations-checkin-backend`, `feature/activities-catalog`, `feature/checkin-admin-setting-tests`, `feature/edit-note-withdraw-cancel` |
-| 4 | Thành viên | Nguyễn Khánh Linh | `25S1020060` | https://github.com/khanhlinhtl07-dotcom | Admin Dashboard, Cấu hình hệ thống, Duyệt TK Quản lý, Duyệt/Hủy Hoạt động, Báo cáo & Thông báo, Quản lý Học kỳ | `feature/admin-semesters` | `feature/admin-reports` |
+| 1 | **Nhóm trưởng (Scrum Master)** | Nguyễn Đan Giang | `25S1020025` | [https://github.com/nguyengiang-ndg](https://github.com/nguyengiang-ndg) | Khung dự án, CI/CD, Auth (OTP Quên MK), Hồ sơ CSV/PDF, Màn hình Quản lý HĐ + Chiếu QR/PIN (`ManagerActivitiesPage`), Thời khóa biểu SV & Giao diện Nộp/Duyệt Minh chứng | `feature/core-auth-user`, `feature/manager-checkin-console`, `feature/student-schedule-proofs`, `feature/student-export-and-privacy-tests` |
+| 2 | Thành viên | Huỳnh Thị Thanh Huyền | `25S1020047` | [https://github.com/thanhhuyen270107-source](https://github.com/thanhhuyen270107-source) | Module Hoạt động tình nguyện (Review/Merge PR, kiểm thử tích hợp, tìm kiếm tiếng Việt không dấu) | `fix/activities-integration-tests`, `fix/activities-search-diacritics` |
+| 3 | Thành viên | Nguyễn Ngọc Ánh | `25S1020011` | [https://github.com/ngocanh131027-stack](https://github.com/ngocanh131027-stack) | Core Backend Đăng ký/Hủy 24h/Waitlist FIFO/Điểm danh PIN-QR/Minh chứng 48h, Tích hợp Trang chủ & Đề xuất HĐ, Sửa lời nhắn & Rút yêu cầu hủy | `feature/registrations-checkin-backend`, `feature/activities-catalog`, `feature/checkin-admin-setting-tests`, `feature/edit-note-withdraw-cancel` |
+| 4 | Thành viên | Nguyễn Khánh Linh | `25S1020060` | [https://github.com/khanhlinhtl07-dotcom](https://github.com/khanhlinhtl07-dotcom) | Admin Dashboard, Cấu hình hệ thống, Duyệt TK Quản lý, Duyệt/Hủy Hoạt động, Báo cáo & Thông báo, Quản lý Học kỳ | `feature/admin-semesters`, `feature/admin-reports` |
 
 ## 3. Tính năng Nổi bật của Hệ thống
 1. **Phân quyền 4 vai trò rõ ràng:** Khách vãng lai (Guest), Sinh viên (`STUDENT`), Quản lý hoạt động (`MANAGER` — phải chờ Admin duyệt), Quản trị viên (`ADMIN`).
@@ -28,13 +28,16 @@
 
 ## 5. Hướng dẫn Chạy Dự án Cục bộ
 
-### Bước 1: Cài đặt & Chạy Backend (Cổng 4000)
+### Bước 1: Cấu hình biến môi trường, Cài đặt & Chạy Backend (Cổng 4000)
+Sao chép `.env.example` ở thư mục gốc thành `.env` rồi điền đầy đủ **`JWT_SECRET`** (chuỗi bí mật mạnh dài tối thiểu 32 ký tự) và **`ADMIN_PASSWORD`** (khuyến nghị tối thiểu 12 ký tự) trước khi chạy backend.
+
 ```bash
+cp .env.example .env
 cd backend
 npm install
 npm run dev
 ```
-*(Hệ thống tự động khởi tạo CSDL SQLite `backend/data/univolunteer.db` và tạo sẵn duy nhất 1 tài khoản Admin mặc định, không tạo dữ liệu giả).*
+*(Hệ thống tự động khởi tạo CSDL SQLite `backend/data/univolunteer.db` và tạo sẵn duy nhất 1 tài khoản Admin theo biến `ADMIN_EMAIL` / `ADMIN_PASSWORD`, không tạo dữ liệu giả).*
 
 ### Bước 2: Chạy Unit Test (Chương 4)
 ```bash
@@ -50,18 +53,20 @@ npm run dev
 ```
 Truy cập trình duyệt tại: `http://localhost:5173`
 
-## 6. Tài khoản Quản trị viên (Admin) Mặc định
-- **Email:** `adminnguyendangiang@gmail.com`
-- **Mật khẩu:** `Giang123@`
+## 6. Tài khoản Quản trị viên (Admin)
+- **Email:** Cấu hình qua biến môi trường `ADMIN_EMAIL` (mặc định `adminnguyendangiang@gmail.com`).
+- **Mật khẩu:** **Không còn mật khẩu mặc định viết cứng trong mã nguồn.** Hãy sao chép `.env.example` thành `.env` và đặt biến `ADMIN_PASSWORD` (khuyến nghị tối thiểu 12 ký tự) trước khi khởi động backend lần đầu.
+- *Lưu ý:* `ADMIN_PASSWORD` chỉ áp dụng khi khởi tạo tài khoản Admin trên cơ sở dữ liệu mới; nếu tài khoản đã tồn tại thì các lần khởi động sau sẽ giữ nguyên mật khẩu cũ.
 
 *(Sinh viên tự đăng ký trực tiếp bằng email cá nhân thông thường và Mã sinh viên không trùng; Quản lý hoạt động tự đăng ký và chờ Admin duyệt).*
 
 ## 7. Triển khai lên Vercel (Node.js 24)
 Dự án đã cấu hình sẵn `vercel.json`, `api/index.ts`, `package.json` (`engines.node: 24.x`) và `.vercelignore`:
 1. Đưa mã nguồn lên GitHub và Import dự án vào **Vercel**.
-2. Trong phần **Environment Variables** trên Vercel, nên thiết lập thêm:
-   - `JWT_SECRET`: một chuỗi bí mật bất kỳ.
-   - `ADMIN_EMAIL` / `ADMIN_PASSWORD` *(nếu muốn đổi thông tin Admin mặc định)*.
+2. Trong phần **Environment Variables** trên Vercel, **bắt buộc** thiết lập:
+   - `JWT_SECRET`: chuỗi bí mật mạnh dài tối thiểu 32 ký tự (ví dụ sinh bằng `openssl rand -hex 32`).
+   - `ADMIN_PASSWORD`: mật khẩu quản trị mạnh (khuyến nghị tối thiểu 12 ký tự, bắt buộc khi khởi tạo CSDL mới).
+   - `ADMIN_EMAIL` *(tùy chọn, mặc định `adminnguyendangiang@gmail.com`)*.
    - Cấu hình gửi Email OTP **Quên mật khẩu** *(chọn 1 trong 2 cách)*:
      - **Cách 1 (Khuyên dùng - Gmail App Password):**
        - `SMTP_HOST=smtp.gmail.com`
@@ -71,9 +76,4 @@ Dự án đã cấu hình sẵn `vercel.json`, `api/index.ts`, `package.json` (`
        - `SMTP_FROM="UniVolunteer <gmail-cua-ban@gmail.com>"`
      - **Cách 2 (Resend API):**
        - `RESEND_API_KEY=<re_...>`
-   - *Lưu ý khi chạy cục bộ (`localhost`):* Nếu chưa tạo file `.env` có cấu hình SMTP/Resend, hệ thống sẽ tự in mã OTP 6 số ra cửa sổ Terminal của Backend để thuận tiện kiểm thử (không trả OTP qua JSON API). Xem mẫu tại [`.env.example`](.env.example).
-3. Lưu ý về SQLite trên Vercel: Khi chạy trên Vercel Serverless (`VERCEL=1`), dữ liệu được lưu tạm tại `/tmp/univolunteer.db` nên sẽ làm mới khi serverless instance khởi động lại (cold start).
-
-## 8. Quản lý Dự án (Jira Scrum) & Triển khai (Theo Hướng dẫn Thực hành Chương 2–4)
-- **Bảng Jira Scrum (Product Backlog, 5 Epics, User Stories, Subtasks & Labels):** [Jira NHOM7 - UniVolunteer](https://nguyendangiang29032007.atlassian.net/jira/software/projects/NHOM7/boards/5/backlog)
-- **Website triển khai (Azure):** [https://univolunteer.azurewebsites.net/](https://univolunteer.azurewebsites.net/)
+   - *Lưu ý khi chạy cục bộ (`localhost`):* Nếu chưa tạo file `.env` có cấu hình SMTP/Resend, hệ thống sẽ tự in mã OTP 6 số ra
