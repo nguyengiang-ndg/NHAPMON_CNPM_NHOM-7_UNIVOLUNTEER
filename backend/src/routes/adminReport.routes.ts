@@ -234,9 +234,9 @@ router.post(
     '/admin/broadcasts',
     authenticate,
     requireRole('ADMIN'),
-    (req: AuthRequest, res) => {
+    (req: AuthRequest, res, next) => {
       try {
-        const { title, message, targetRole } = req.body as {
+        const { title, message, targetRole } = (req.body || {}) as {
           title: string;
           message: string;
           targetRole: string;
@@ -248,11 +248,18 @@ router.post(
           data: result
         });
       } catch (err: unknown) {
-        const errMsg =
-          err instanceof Error ? err.message : 'Không thể gửi thông báo toàn trường.';
-        res.status(400).json({ success: false, message: errMsg });
+        if (
+          err instanceof Error &&
+          (err as Error & { statusCode?: number }).statusCode === 400
+        ) {
+          res.status(400).json({ success: false, message: err.message });
+          return;
+        }
+        next(err);
       }
     }
   );
-  return router;
+return router;
 }
+
+

@@ -187,6 +187,7 @@ it('sendBroadcastNotification(): Phát thông báo tới đúng nhóm đối tư
       title: string;
       message: string;
     }>;
-    expect(notifs.some((n) => n.message.includes('Bảo trì máy chủ'))).toBe(true);
-  });
+expect(notifs.some((n) => n.title.includes('Bảo trì máy chủ'))).toBe(true);
+expect(notifs.some((n) => n.message === 'Hệ thống bảo trì lúc 0h')).toBe(true);
+});
 });
