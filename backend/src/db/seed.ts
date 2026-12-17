@@ -2,7 +2,6 @@ import type { SqliteDatabase } from './database';
 import { hashPassword } from '../utils/helpers';
 
 export const DEFAULT_ADMIN_EMAIL = 'adminnguyendangiang@gmail.com';
-export const DEFAULT_ADMIN_PASSWORD = 'Giang123@';
 
 /**
  * Khởi tạo duy nhất tài khoản Admin mặc định cho hệ thống (không tạo dữ liệu demo giả).
@@ -10,14 +9,20 @@ export const DEFAULT_ADMIN_PASSWORD = 'Giang123@';
  */
 export function ensureAdminAccount(db: SqliteDatabase): void {
   const adminEmail = (process.env.ADMIN_EMAIL || DEFAULT_ADMIN_EMAIL).trim().toLowerCase();
-  const adminPassword = process.env.ADMIN_PASSWORD || DEFAULT_ADMIN_PASSWORD;
-
   const existing = db
     .prepare('SELECT id, role FROM users WHERE LOWER(email) = LOWER(?)')
     .get(adminEmail) as { id: number; role: string } | undefined;
 
+  // Tài khoản đã tồn tại thì không cần mật khẩu, tránh làm sập lần khởi động sau
   if (existing) {
     return;
+  }
+
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (!adminPassword) {
+    throw new Error(
+      'Thiếu biến môi trường ADMIN_PASSWORD. Hãy đặt mật khẩu quản trị mạnh (tối thiểu 12 ký tự) trong tệp .env hoặc trong phần biến môi trường của nền tảng triển khai.'
+    );
   }
 
   const passwordHash = hashPassword(adminPassword);
