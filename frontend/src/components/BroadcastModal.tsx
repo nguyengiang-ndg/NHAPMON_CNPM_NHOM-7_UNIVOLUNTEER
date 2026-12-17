@@ -20,9 +20,19 @@ export const BroadcastModal: React.FC<BroadcastModalProps> = ({
 
   if (!isOpen) return null;
 
+  const handleClose = () => {
+    if (loading) return;
+    setErr('');
+    onClose();
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr('');
+    if (!title.trim() || !message.trim()) {
+      setErr('Tiêu đề và nội dung thông báo không được để trống');
+      return;
+    }
     setLoading(true);
     try {
       const res = await apiFetch<{
@@ -54,8 +64,9 @@ export const BroadcastModal: React.FC<BroadcastModalProps> = ({
           </h2>
           <button
             type="button"
-            onClick={onClose}
-            className="text-slate-400 hover:text-slate-600"
+            disabled={loading}
+            onClick={handleClose}
+            className="text-slate-400 hover:text-slate-600 disabled:opacity-50"
           >
             ✕
           </button>
@@ -116,8 +127,9 @@ export const BroadcastModal: React.FC<BroadcastModalProps> = ({
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={onClose}
-              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              disabled={loading}
+              onClick={handleClose}
+              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
               Hủy
             </button>
