@@ -529,21 +529,31 @@ public sendBroadcastNotification(
     message: string,
     targetRole: string
   ) {
-    const cleanTitle = title?.trim();
-    const cleanMessage = message?.trim();
+    const cleanTitle = typeof title === 'string' ? title.trim() : '';
+    const cleanMessage = typeof message === 'string' ? message.trim() : '';
 
     if (!cleanTitle || !cleanMessage) {
-      throw new Error('Tiêu đề và nội dung thông báo không được để trống');
+      const err = new Error(
+        'Tiêu đề và nội dung thông báo không được để trống'
+      ) as Error & { statusCode?: number };
+      err.statusCode = 400;
+      throw err;
     }
 
     const validRoles = ['ALL', 'STUDENT', 'MANAGER'];
-    if (!validRoles.includes(targetRole)) {
-      throw new Error('Đối tượng nhận thông báo không hợp lệ');
+    if (typeof targetRole !== 'string' || !validRoles.includes(targetRole)) {
+      const err = new Error('Đối tượng nhận thông báo không hợp lệ') as Error & {
+        statusCode?: number;
+      };
+      err.statusCode = 400;
+      throw err;
     }
 
     const recipients =
       targetRole === 'ALL'
-        ? (this.db.prepare('SELECT id FROM users').all() as Array<{ id: number }>)
+        ? (this.db
+            .prepare("SELECT id FROM users WHERE role IN ('STUDENT', 'MANAGER')")
+            .all() as Array<{ id: number }>)
         : (this.db
             .prepare('SELECT id FROM users WHERE role = ?')
             .all(targetRole) as Array<{ id: number }>);
@@ -565,7 +575,7 @@ public sendBroadcastNotification(
         insertNotif.run(
           u.id,
           `[Thông báo hệ thống] ${cleanTitle}`,
-          `[Thông báo hệ thống] ${cleanTitle}: ${cleanMessage}`
+          cleanMessage
         );
       }
       this.db.exec('COMMIT');
