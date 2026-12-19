@@ -302,8 +302,8 @@ export class RegistrationProofService {
                note_to_manager = ?,
                cancel_reason = NULL,
                reject_reason = NULL,
-               registered_at = datetime('now'),
-               updated_at = datetime('now')
+               registered_at = datetime('now', '+7 hours'),
+               updated_at = datetime('now', '+7 hours')
            WHERE id = ?`
         )
         .run(noteToManager.trim() || null, existingReg.id);
@@ -617,7 +617,7 @@ export class RegistrationProofService {
       this.db
         .prepare(
           `UPDATE registrations
-           SET status = 'CANCELLED', cancel_reason = ?, updated_at = datetime('now')
+           SET status = 'CANCELLED', cancel_reason = ?, updated_at = datetime('now', '+7 hours')
            WHERE id = ?`
         )
         .run(reason.trim() || 'Sinh viên tự rút đơn khi đang chờ duyệt', registrationId);
@@ -653,7 +653,7 @@ export class RegistrationProofService {
       this.db
         .prepare(
           `UPDATE registrations
-           SET status = 'CANCEL_REQUESTED', cancel_reason = ?, updated_at = datetime('now')
+           SET status = 'CANCEL_REQUESTED', cancel_reason = ?, updated_at = datetime('now', '+7 hours')
            WHERE id = ?`
         )
         .run(reason.trim(), registrationId);
@@ -731,7 +731,7 @@ export class RegistrationProofService {
       }
 
       this.db
-        .prepare("UPDATE registrations SET status = 'APPROVED', updated_at = datetime('now') WHERE id = ?")
+        .prepare("UPDATE registrations SET status = 'APPROVED', updated_at = datetime('now', '+7 hours') WHERE id = ?")
         .run(registrationId);
 
       this.db
@@ -746,7 +746,7 @@ export class RegistrationProofService {
       const reason = rejectReason.trim() || 'Không đạt yêu cầu hoặc đã đủ nhân sự.';
       this.db
         .prepare(
-          "UPDATE registrations SET status = 'REJECTED', reject_reason = ?, updated_at = datetime('now') WHERE id = ?"
+          "UPDATE registrations SET status = 'REJECTED', reject_reason = ?, updated_at = datetime('now', '+7 hours') WHERE id = ?"
         )
         .run(reason, registrationId);
 
@@ -805,7 +805,7 @@ export class RegistrationProofService {
 
     if (decision === 'APPROVE') {
       this.db
-        .prepare("UPDATE registrations SET status = 'CANCELLED', updated_at = datetime('now') WHERE id = ?")
+        .prepare("UPDATE registrations SET status = 'CANCELLED', updated_at = datetime('now', '+7 hours') WHERE id = ?")
         .run(registrationId);
 
       this.db
@@ -823,7 +823,7 @@ export class RegistrationProofService {
       const reason = note.trim() || 'Quản lý không đồng ý hủy do đã chốt danh sách.';
       this.db
         .prepare(
-          "UPDATE registrations SET status = 'APPROVED', reject_reason = ?, updated_at = datetime('now') WHERE id = ?"
+          "UPDATE registrations SET status = 'APPROVED', reject_reason = ?, updated_at = datetime('now', '+7 hours') WHERE id = ?"
         )
         .run(reason, registrationId);
 
@@ -971,7 +971,7 @@ export class RegistrationProofService {
       this.db
         .prepare(
           `UPDATE proof_submissions
-           SET image_url = ?, description = ?, status = 'SUBMITTED', reject_reason = NULL, submitted_at = datetime('now'), reviewed_at = NULL
+           SET image_url = ?, description = ?, status = 'SUBMITTED', reject_reason = NULL, submitted_at = datetime('now', '+7 hours'), reviewed_at = NULL
            WHERE registration_id = ?`
         )
         .run(imageUrl.trim(), description.trim() || null, registrationId);
@@ -1109,7 +1109,7 @@ export class RegistrationProofService {
       try {
         this.db
           .prepare(
-            "UPDATE proof_submissions SET status = 'CONFIRMED', reject_reason = NULL, reviewed_at = datetime('now') WHERE id = ?"
+            "UPDATE proof_submissions SET status = 'CONFIRMED', reject_reason = NULL, reviewed_at = datetime('now', '+7 hours') WHERE id = ?"
           )
           .run(proofId);
 
@@ -1141,7 +1141,7 @@ export class RegistrationProofService {
       const reason = rejectReason.trim() || 'Ảnh minh chứng chưa rõ ràng hoặc chưa đúng nội dung.';
       this.db
         .prepare(
-          "UPDATE proof_submissions SET status = 'REJECTED', reject_reason = ?, reviewed_at = datetime('now') WHERE id = ?"
+          "UPDATE proof_submissions SET status = 'REJECTED', reject_reason = ?, reviewed_at = datetime('now', '+7 hours') WHERE id = ?"
         )
         .run(reason, proofId);
 

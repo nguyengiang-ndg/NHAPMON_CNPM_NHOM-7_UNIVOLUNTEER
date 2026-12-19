@@ -349,7 +349,7 @@ export class AdminReportService {
       if (waitlistRegs.length > 0) {
         this.db
           .prepare(
-            "UPDATE activity_waitlists SET status = 'CANCELLED', updated_at = datetime('now') WHERE activity_id = ? AND status IN ('WAITING', 'NOTIFIED')"
+            "UPDATE activity_waitlists SET status = 'CANCELLED', updated_at = datetime('now', '+7 hours') WHERE activity_id = ? AND status IN ('WAITING', 'NOTIFIED')"
           )
           .run(activityId);
 
@@ -464,7 +464,7 @@ export class AdminReportService {
     this.db
       .prepare(
         `UPDATE reports
-         SET status = ?, admin_response = ?, updated_at = datetime('now')
+         SET status = ?, admin_response = ?, updated_at = datetime('now', '+7 hours')
          WHERE id = ?`
       )
       .run(status, adminResponse.trim() || null, reportId);
