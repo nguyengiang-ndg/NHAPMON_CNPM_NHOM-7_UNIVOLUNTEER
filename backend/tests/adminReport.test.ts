@@ -160,9 +160,9 @@ describe('AdminReportService - Thành viên 4', () => {
     expect(csv).toContain(
       'MSSV,Họ và tên,Email,Số điện thoại,Trạng thái,Số hoạt động đã duyệt,Tổng điểm rèn luyện'
     );
-    expect(csv).toContain('"21T1020888"');
-    expect(csv).toContain('"Nguyễn Văn Xuất CSV"');
-    expect(csv).toContain('"sv.export.csv@gmail.com"');
+    expect(csv).toContain('21T1020888');
+    expect(csv).toContain('Nguyễn Văn Xuất CSV');
+    expect(csv).toContain('sv.export.csv@gmail.com');
   });
 it('sendBroadcastNotification(): Phát thông báo tới đúng nhóm đối tượng chỉ định', () => {
     // 1. Arrange

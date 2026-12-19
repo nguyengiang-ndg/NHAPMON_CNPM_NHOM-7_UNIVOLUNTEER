@@ -1,7 +1,7 @@
 import type { SqliteDatabase } from '../db/database';
 import { AppError, ReportStatus, ReportTargetType, UserRecord } from '../types/models';
 import { toSafeUser } from './authUser.service';
-
+import { escapeCsvCell } from '../utils/helpers';
 export class AdminReportService {
   constructor(private readonly db: SqliteDatabase) {}
 
@@ -495,11 +495,6 @@ export class AdminReportService {
       (a, b) => b.total_points - a.total_points
     );
 
-    const escapeCsv = (value: unknown): string => {
-      const str = String(value ?? '').replace(/"/g, '""');
-      return `"${str}"`;
-    };
-
     const header = [
       'MSSV',
       'Họ và tên',
@@ -512,13 +507,13 @@ export class AdminReportService {
 
     const rows = students.map((s) =>
       [
-        escapeCsv(s.student_code),
-        escapeCsv(s.full_name),
-        escapeCsv(s.email),
-        escapeCsv(s.phone),
-        escapeCsv(s.status),
-        escapeCsv(s.approved_activities_count),
-        escapeCsv(s.total_points)
+        escapeCsvCell(s.student_code),
+        escapeCsvCell(s.full_name),
+        escapeCsvCell(s.email),
+        escapeCsvCell(s.phone),
+        escapeCsvCell(s.status),
+        escapeCsvCell(s.approved_activities_count),
+        escapeCsvCell(s.total_points)
       ].join(',')
     );
 
