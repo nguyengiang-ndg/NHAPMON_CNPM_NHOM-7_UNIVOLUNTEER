@@ -77,7 +77,7 @@ export function initSchema(db: SqliteDatabase): void {
       address TEXT,
       avatar_url TEXT,
       reject_reason TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours'))
     );
 
     CREATE TABLE IF NOT EXISTS activities (
@@ -95,7 +95,7 @@ export function initSchema(db: SqliteDatabase): void {
       status TEXT NOT NULL DEFAULT 'PENDING_APPROVAL' CHECK(status IN ('PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'CANCEL_REQUESTED', 'CANCELLED')),
       reject_reason TEXT,
       cancel_reason TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       FOREIGN KEY (manager_id) REFERENCES users(id)
     );
 
@@ -107,8 +107,8 @@ export function initSchema(db: SqliteDatabase): void {
       status TEXT NOT NULL DEFAULT 'PENDING' CHECK(status IN ('PENDING', 'APPROVED', 'REJECTED', 'CANCEL_REQUESTED', 'CANCELLED')),
       cancel_reason TEXT,
       reject_reason TEXT,
-      registered_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      registered_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       UNIQUE(activity_id, student_id),
       FOREIGN KEY (activity_id) REFERENCES activities(id),
       FOREIGN KEY (student_id) REFERENCES users(id)
@@ -121,7 +121,7 @@ export function initSchema(db: SqliteDatabase): void {
       description TEXT,
       status TEXT NOT NULL DEFAULT 'SUBMITTED' CHECK(status IN ('SUBMITTED', 'CONFIRMED', 'REJECTED')),
       reject_reason TEXT,
-      submitted_at TEXT NOT NULL DEFAULT (datetime('now')),
+      submitted_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       reviewed_at TEXT,
       FOREIGN KEY (registration_id) REFERENCES registrations(id)
     );
@@ -133,7 +133,7 @@ export function initSchema(db: SqliteDatabase): void {
       registration_id INTEGER NOT NULL UNIQUE,
       points INTEGER NOT NULL,
       semester TEXT NOT NULL,
-      awarded_at TEXT NOT NULL DEFAULT (datetime('now')),
+      awarded_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       FOREIGN KEY (student_id) REFERENCES users(id),
       FOREIGN KEY (activity_id) REFERENCES activities(id),
       FOREIGN KEY (registration_id) REFERENCES registrations(id)
@@ -149,8 +149,8 @@ export function initSchema(db: SqliteDatabase): void {
       content TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'OPEN' CHECK(status IN ('OPEN', 'IN_PROGRESS', 'RESOLVED')),
       admin_response TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       FOREIGN KEY (reporter_id) REFERENCES users(id)
     );
 
@@ -161,7 +161,7 @@ export function initSchema(db: SqliteDatabase): void {
       message TEXT NOT NULL,
       type TEXT NOT NULL DEFAULT 'INFO',
       is_read INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       FOREIGN KEY (user_id) REFERENCES users(id)
     );
 
@@ -179,7 +179,7 @@ export function initSchema(db: SqliteDatabase): void {
       expires_at TEXT NOT NULL,
       attempts INTEGER NOT NULL DEFAULT 0,
       used INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       FOREIGN KEY (user_id) REFERENCES users(id)
     );
 
@@ -190,8 +190,8 @@ export function initSchema(db: SqliteDatabase): void {
       note_to_manager TEXT,
       status TEXT NOT NULL DEFAULT 'WAITING' CHECK(status IN ('WAITING', 'NOTIFIED', 'PROMOTED', 'CANCELLED')),
       notified_at TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       UNIQUE(activity_id, student_id),
       FOREIGN KEY (activity_id) REFERENCES activities(id),
       FOREIGN KEY (student_id) REFERENCES users(id)
@@ -206,7 +206,7 @@ export function initSchema(db: SqliteDatabase): void {
       secret TEXT NOT NULL,
       rotate_seconds INTEGER NOT NULL DEFAULT 60,
       is_active INTEGER NOT NULL DEFAULT 1,
-      opened_at TEXT NOT NULL DEFAULT (datetime('now')),
+      opened_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       expires_at TEXT NOT NULL,
       closed_at TEXT,
       FOREIGN KEY (activity_id) REFERENCES activities(id),
@@ -220,7 +220,7 @@ export function initSchema(db: SqliteDatabase): void {
       student_id INTEGER NOT NULL,
       session_id INTEGER,
       method TEXT NOT NULL CHECK(method IN ('PIN', 'QR', 'MANUAL')),
-      checked_in_at TEXT NOT NULL DEFAULT (datetime('now')),
+      checked_in_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       checked_in_by INTEGER,
       FOREIGN KEY (activity_id) REFERENCES activities(id),
       FOREIGN KEY (registration_id) REFERENCES registrations(id),
@@ -235,15 +235,14 @@ CREATE TABLE IF NOT EXISTS semesters (
       start_date TEXT NOT NULL,
       end_date TEXT NOT NULL,
       is_active INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours'))
     );
     CREATE TABLE IF NOT EXISTS broadcast_notifications (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  title TEXT NOT NULL,
-  message TEXT NOT NULL,
-  target_role TEXT NOT NULL CHECK(target_role IN ('ALL', 'STUDENT', 'MANAGER')),
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-);
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      target_role TEXT NOT NULL CHECK(target_role IN ('ALL', 'STUDENT', 'MANAGER')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')));
   `);
 
   db.prepare(
