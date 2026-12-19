@@ -23,7 +23,7 @@
 ## 4. Công nghệ Sử dụng
 - **Frontend:** React + Vite + TypeScript + Tailwind CSS + Lucide Icons + `qrcode`
 - **Backend:** Node.js (v24) + Express + TypeScript + SQLite (`node:sqlite`) + `nodemailer`
-- **Testing (Chương 4):** Vitest chuẩn **AAA** (`Arrange – Act – Assert`) với **32 Unit Tests** phủ đủ 4 module
+- **Testing (Chương 4):** Vitest chuẩn **AAA** (`Arrange – Act – Assert`) với **46 Unit Tests** phủ đủ 4 module và cấu hình bảo mật *(kiểm chứng ngày 18/12/2026)*
 - **CI/CD:** GitHub Actions (`.github/workflows/ci.yml`) tự động chạy Unit Test & Build cho mọi Pull Request vào `main`
 
 ## 5. Hướng dẫn Chạy Dự án Cục bộ
