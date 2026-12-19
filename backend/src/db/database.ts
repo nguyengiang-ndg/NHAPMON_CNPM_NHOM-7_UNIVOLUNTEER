@@ -77,7 +77,7 @@ export function initSchema(db: SqliteDatabase): void {
       address TEXT,
       avatar_url TEXT,
       reject_reason TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours'))
     );
 
     CREATE TABLE IF NOT EXISTS activities (
@@ -95,7 +95,7 @@ export function initSchema(db: SqliteDatabase): void {
       status TEXT NOT NULL DEFAULT 'PENDING_APPROVAL' CHECK(status IN ('PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'CANCEL_REQUESTED', 'CANCELLED')),
       reject_reason TEXT,
       cancel_reason TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       FOREIGN KEY (manager_id) REFERENCES users(id)
     );
 
@@ -107,8 +107,8 @@ export function initSchema(db: SqliteDatabase): void {
       status TEXT NOT NULL DEFAULT 'PENDING' CHECK(status IN ('PENDING', 'APPROVED', 'REJECTED', 'CANCEL_REQUESTED', 'CANCELLED')),
       cancel_reason TEXT,
       reject_reason TEXT,
-      registered_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      registered_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       UNIQUE(activity_id, student_id),
       FOREIGN KEY (activity_id) REFERENCES activities(id),
       FOREIGN KEY (student_id) REFERENCES users(id)
@@ -121,7 +121,7 @@ export function initSchema(db: SqliteDatabase): void {
       description TEXT,
       status TEXT NOT NULL DEFAULT 'SUBMITTED' CHECK(status IN ('SUBMITTED', 'CONFIRMED', 'REJECTED')),
       reject_reason TEXT,
-      submitted_at TEXT NOT NULL DEFAULT (datetime('now')),
+      submitted_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       reviewed_at TEXT,
       FOREIGN KEY (registration_id) REFERENCES registrations(id)
     );
@@ -133,7 +133,7 @@ export function initSchema(db: SqliteDatabase): void {
       registration_id INTEGER NOT NULL UNIQUE,
       points INTEGER NOT NULL,
       semester TEXT NOT NULL,
-      awarded_at TEXT NOT NULL DEFAULT (datetime('now')),
+      awarded_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       FOREIGN KEY (student_id) REFERENCES users(id),
       FOREIGN KEY (activity_id) REFERENCES activities(id),
       FOREIGN KEY (registration_id) REFERENCES registrations(id)
@@ -149,8 +149,8 @@ export function initSchema(db: SqliteDatabase): void {
       content TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'OPEN' CHECK(status IN ('OPEN', 'IN_PROGRESS', 'RESOLVED')),
       admin_response TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       FOREIGN KEY (reporter_id) REFERENCES users(id)
     );
 
@@ -161,7 +161,7 @@ export function initSchema(db: SqliteDatabase): void {
       message TEXT NOT NULL,
       type TEXT NOT NULL DEFAULT 'INFO',
       is_read INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       FOREIGN KEY (user_id) REFERENCES users(id)
     );
 
@@ -179,7 +179,7 @@ export function initSchema(db: SqliteDatabase): void {
       expires_at TEXT NOT NULL,
       attempts INTEGER NOT NULL DEFAULT 0,
       used INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       FOREIGN KEY (user_id) REFERENCES users(id)
     );
 
@@ -190,8 +190,8 @@ export function initSchema(db: SqliteDatabase): void {
       note_to_manager TEXT,
       status TEXT NOT NULL DEFAULT 'WAITING' CHECK(status IN ('WAITING', 'NOTIFIED', 'PROMOTED', 'CANCELLED')),
       notified_at TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       UNIQUE(activity_id, student_id),
       FOREIGN KEY (activity_id) REFERENCES activities(id),
       FOREIGN KEY (student_id) REFERENCES users(id)
@@ -206,7 +206,7 @@ export function initSchema(db: SqliteDatabase): void {
       secret TEXT NOT NULL,
       rotate_seconds INTEGER NOT NULL DEFAULT 60,
       is_active INTEGER NOT NULL DEFAULT 1,
-      opened_at TEXT NOT NULL DEFAULT (datetime('now')),
+      opened_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       expires_at TEXT NOT NULL,
       closed_at TEXT,
       FOREIGN KEY (activity_id) REFERENCES activities(id),
@@ -220,7 +220,7 @@ export function initSchema(db: SqliteDatabase): void {
       student_id INTEGER NOT NULL,
       session_id INTEGER,
       method TEXT NOT NULL CHECK(method IN ('PIN', 'QR', 'MANUAL')),
-      checked_in_at TEXT NOT NULL DEFAULT (datetime('now')),
+      checked_in_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       checked_in_by INTEGER,
       FOREIGN KEY (activity_id) REFERENCES activities(id),
       FOREIGN KEY (registration_id) REFERENCES registrations(id),
@@ -235,15 +235,14 @@ CREATE TABLE IF NOT EXISTS semesters (
       start_date TEXT NOT NULL,
       end_date TEXT NOT NULL,
       is_active INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours'))
     );
     CREATE TABLE IF NOT EXISTS broadcast_notifications (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  title TEXT NOT NULL,
-  message TEXT NOT NULL,
-  target_role TEXT NOT NULL CHECK(target_role IN ('ALL', 'STUDENT', 'MANAGER')),
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-);
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      target_role TEXT NOT NULL CHECK(target_role IN ('ALL', 'STUDENT', 'MANAGER')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')));
   `);
 
   db.prepare(
@@ -277,6 +276,7 @@ CREATE TABLE IF NOT EXISTS semesters (
     '1',
     'Bắt buộc sinh viên điểm danh có mặt (PIN/QR hoặc Quản lý xác nhận) trước khi nộp ảnh minh chứng (1 = Bật, 0 = Tắt)'
   );
+  migrateTimestampsToUtc7(db);
 }
 
 export function getDb(): SqliteDatabase {
@@ -284,4 +284,59 @@ export function getDb(): SqliteDatabase {
     sharedDb = createDatabase();
   }
   return sharedDb;
+}
+const UTC7_TIMESTAMP_COLUMNS: Array<[string, string]> = [
+  ['users', 'created_at'],
+  ['activities', 'created_at'],
+  ['registrations', 'registered_at'],
+  ['registrations', 'updated_at'],
+  ['proof_submissions', 'submitted_at'],
+  ['point_histories', 'awarded_at'],
+  ['reports', 'created_at'],
+  ['reports', 'updated_at'],
+  ['notifications', 'created_at'],
+  ['password_reset_otps', 'created_at'],
+  ['activity_waitlists', 'created_at'],
+  ['activity_waitlists', 'updated_at'],
+  ['attendance_sessions', 'opened_at'],
+  ['attendance_records', 'checked_in_at'],
+  ['semesters', 'created_at'],
+  ['broadcast_notifications', 'created_at'],
+];
+
+function migrateTimestampsToUtc7(db: SqliteDatabase): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      name TEXT PRIMARY KEY,
+      applied_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours'))
+    );
+  `);
+
+  const applied = db
+    .prepare('SELECT 1 AS ok FROM schema_migrations WHERE name = ?')
+    .get('utc7_timestamps_v1');
+  if (applied) return;
+
+  const oldTables = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table'")
+    .all()
+    .filter((row: { sql?: unknown }) => {
+      const sql = String(row.sql ?? '');
+      return sql.includes("datetime('now')") && !sql.includes('+7 hours');
+    });
+  if (oldTables.length === 0) return;
+
+  db.exec('BEGIN');
+  try {
+    for (const [table, column] of UTC7_TIMESTAMP_COLUMNS) {
+      db.exec(
+        `UPDATE ${table} SET ${column} = datetime(${column}, '+7 hours') WHERE ${column} IS NOT NULL`
+      );
+    }
+    db.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run('utc7_timestamps_v1');
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
 }
