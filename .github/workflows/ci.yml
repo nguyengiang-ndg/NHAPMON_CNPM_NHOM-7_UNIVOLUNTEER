@@ -24,7 +24,14 @@ jobs:
         run: |
           npm ci || npm install
           npm test
-          npm run build
+
+      - name: Run HTTP Tests
+        working-directory: ./backend
+        run: npm run test:http
+
+      - name: Build Backend
+        working-directory: ./backend
+        run: npm run build
 
       - name: Install Frontend Dependencies & Build
         working-directory: ./frontend
