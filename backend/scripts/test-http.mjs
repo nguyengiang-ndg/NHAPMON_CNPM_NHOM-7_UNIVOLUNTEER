@@ -101,9 +101,151 @@ function cleanupTempDir(tmpDir) {
   }
 }
 
-async function runHttpTests(_ctx) {
-  // Các ca kiểm thử tuyến chính sẽ được bổ sung ở bước tiếp theo.
-  return { passed: 0, failed: 0 };
+async function runHttpTests({ baseUrl, adminEmail, adminPassword }) {
+  const adminLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: adminEmail, password: adminPassword }),
+  });
+  const adminLoginBody = await adminLoginRes.json();
+  if (adminLoginRes.status !== 200 || !adminLoginBody.token) {
+    throw new Error(`Không thể đăng nhập tài khoản Admin tạm (status ${adminLoginRes.status}).`);
+  }
+  const adminToken = adminLoginBody.token;
+
+  const studentRegRes = await fetch(`${baseUrl}/api/auth/register-student`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'student-http-test@univolunteer.local',
+      studentCode: 'HTTP001',
+      fullName: 'Sinh viên Kiểm thử HTTP',
+      dob: '2005-01-15',
+      phone: '0912345678',
+      password: `HttpTestStudent@${crypto.randomBytes(6).toString('hex')}`,
+    }),
+  });
+  const studentRegBody = await studentRegRes.json();
+  if (studentRegRes.status !== 201 || !studentRegBody.token) {
+    throw new Error(`Không thể tạo tài khoản Sinh viên tạm (status ${studentRegRes.status}).`);
+  }
+  const studentToken = studentRegBody.token;
+
+  const cases = [
+    {
+      name: 'GET /api/health -> 200',
+      run: async () => {
+        const res = await fetch(`${baseUrl}/api/health`);
+        const body = await res.json();
+        if (res.status !== 200) {
+          return { ok: false, detail: `kỳ vọng 200, nhận ${res.status}` };
+        }
+        if (body.status !== 'ok') {
+          return { ok: false, detail: `kỳ vọng body.status === "ok", nhận ${JSON.stringify(body)}` };
+        }
+        return { ok: true, detail: 'status=ok' };
+      },
+    },
+    {
+      name: 'GET /api/activities -> 200',
+      run: async () => {
+        const res = await fetch(`${baseUrl}/api/activities`);
+        const body = await res.json();
+        if (res.status !== 200) {
+          return { ok: false, detail: `kỳ vọng 200, nhận ${res.status}` };
+        }
+        if (!Array.isArray(body.activities)) {
+          return { ok: false, detail: 'kỳ vọng body.activities là mảng' };
+        }
+        return { ok: true, detail: `${body.activities.length} hoạt động` };
+      },
+    },
+    {
+      name: 'GET /api/users/me (không token) -> 401',
+      run: async () => {
+        const res = await fetch(`${baseUrl}/api/users/me`);
+        if (res.status !== 401) {
+          return { ok: false, detail: `kỳ vọng 401, nhận ${res.status}` };
+        }
+        return { ok: true, detail: 'chặn chưa đăng nhập' };
+      },
+    },
+    {
+      name: 'POST /api/auth/login (thiếu dữ liệu) -> 400',
+      run: async () => {
+        const res = await fetch(`${baseUrl}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+        });
+        if (res.status !== 400) {
+          return { ok: false, detail: `kỳ vọng 400, nhận ${res.status}` };
+        }
+        return { ok: true, detail: 'bắt lỗi input thiếu' };
+      },
+    },
+    {
+      name: 'GET /api/admin/dashboard (token STUDENT) -> 403',
+      run: async () => {
+        const res = await fetch(`${baseUrl}/api/admin/dashboard`, {
+          headers: { Authorization: `Bearer ${studentToken}` },
+        });
+        if (res.status !== 403) {
+          return { ok: false, detail: `kỳ vọng 403, nhận ${res.status}` };
+        }
+        return { ok: true, detail: 'chặn sai vai trò' };
+      },
+    },
+    {
+      name: 'GET /api/admin/students/export-csv (token ADMIN) -> 200 + BOM \\uFEFF',
+      run: async () => {
+        const res = await fetch(`${baseUrl}/api/admin/students/export-csv`, {
+          headers: { Authorization: `Bearer ${adminToken}` },
+        });
+        if (res.status !== 200) {
+          return { ok: false, detail: `kỳ vọng 200, nhận ${res.status}` };
+        }
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('text/csv')) {
+          return { ok: false, detail: `content-type không phải text/csv: ${contentType}` };
+        }
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        const hasUtf8Bom =
+          bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+        const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
+        if (!hasUtf8Bom || !text.startsWith('\uFEFF')) {
+          return { ok: false, detail: 'thiếu UTF-8 BOM (\\uFEFF) ở đầu file CSV' };
+        }
+        if (!text.includes('HTTP001')) {
+          return { ok: false, detail: 'không thấy dữ liệu sinh viên HTTP001 trong CSV' };
+        }
+        return { ok: true, detail: 'text/csv + UTF-8 BOM hợp lệ' };
+      },
+    },
+  ];
+
+  let passed = 0;
+  let failed = 0;
+
+  for (let i = 0; i < cases.length; i += 1) {
+    const tc = cases[i];
+    try {
+      const result = await tc.run();
+      if (result.ok) {
+        passed += 1;
+        console.log(`[PASS] ${i + 1}. ${tc.name} (${result.detail})`);
+      } else {
+        failed += 1;
+        console.error(`[FAIL] ${i + 1}. ${tc.name} (${result.detail})`);
+      }
+    } catch (err) {
+      failed += 1;
+      console.error(`[FAIL] ${i + 1}. ${tc.name} (lỗi: ${err.message})`);
+    }
+  }
+
+  console.log(`\nKết quả kiểm thử HTTP: ${passed}/${cases.length} PASS, ${failed} FAIL`);
+  return { passed, failed };
 }
 
 async function main() {
