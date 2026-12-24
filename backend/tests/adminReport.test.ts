@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { parseBooleanFlag } from '../src/utils/helpers';
 import { createDatabase, type SqliteDatabase } from '../src/db/database';
 import { AuthUserService } from '../src/services/authUser.service';
 import { ActivityService } from '../src/services/activity.service';
@@ -190,4 +191,12 @@ it('sendBroadcastNotification(): Phát thông báo tới đúng nhóm đối tư
 expect(notifs.some((n) => n.title.includes('Bảo trì máy chủ'))).toBe(true);
 expect(notifs.some((n) => n.message === 'Hệ thống bảo trì lúc 0h')).toBe(true);
 });
+it('parseBooleanFlag xử lý đúng true/false, chuỗi, 1/0 và loại giá trị sai', () => {
+    expect(parseBooleanFlag(true)).toBe(true);
+    expect(parseBooleanFlag('false')).toBe(false);
+    expect(parseBooleanFlag('true')).toBe(true);
+    expect(parseBooleanFlag(0)).toBe(false);
+    expect(parseBooleanFlag('abc')).toBeNull();
+    expect(parseBooleanFlag(undefined)).toBeNull();
+  });
 });

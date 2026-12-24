@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { parseBooleanFlag } from '../utils/helpers';
 import type { SqliteDatabase } from '../db/database';
 import { AdminReportService } from '../services/adminReport.service';
 import { AuthRequest, requireRole } from '../middlewares/auth.middleware';
@@ -113,17 +114,23 @@ export function createAdminReportRouter(
     }
   });
 
-  router.post('/admin/users/:id/lock', authenticate, requireRole('ADMIN'), (req, res, next) => {
-    try {
-      const user = arService.toggleUserLock(Number(req.params.id), Boolean(req.body.lock));
-      res.json({
-        message: req.body.lock ? 'Đã khóa tài khoản.' : 'Đã mở khóa tài khoản.',
-        user
-      });
-    } catch (err) {
-      next(err);
+ router.post('/admin/users/:id/lock', authenticate, requireRole('ADMIN'), (req, res, next) => {
+  try {
+    const parsedLock = parseBooleanFlag(req.body?.lock);
+    if (parsedLock === null) {
+      res.status(400).json({ error: 'Giá trị lock không hợp lệ (chỉ nhận true/false).' });
+      return;
     }
-  });
+
+    const targetUserId = Number(req.params.id);
+    const updatedUser = arService.toggleUserLock(targetUserId, parsedLock);
+    const statusMessage = parsedLock ? 'Đã khóa tài khoản.' : 'Đã mở khóa tài khoản.';
+
+    res.json({ message: statusMessage, user: updatedUser });
+  } catch (err) {
+    next(err);
+  }
+});
 
   router.get('/admin/students', authenticate, requireRole('ADMIN'), (req, res, next) => {
     try {

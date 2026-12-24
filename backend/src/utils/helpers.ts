@@ -146,3 +146,20 @@ export function removeDiacritics(str: string): string {
     .replace(/đ/g, 'd')
     .replace(/Đ/g, 'D');
 }
+// Tránh Boolean("false") bị ép thành true khi đọc cờ từ body/query.
+export function parseBooleanFlag(value: unknown): boolean | null {
+  if (typeof value === 'boolean') {
+    return value;
+  }
+  if (typeof value === 'number') {
+    if (value === 1) return true;
+    if (value === 0) return false;
+    return null;
+  }
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'true' || normalized === '1') return true;
+    if (normalized === 'false' || normalized === '0') return false;
+  }
+  return null;
+}
