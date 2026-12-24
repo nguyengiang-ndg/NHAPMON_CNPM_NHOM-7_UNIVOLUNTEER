@@ -8,7 +8,8 @@
     "start": "node dist/server.js",
     "build": "tsc",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:http": "node scripts/test-http.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

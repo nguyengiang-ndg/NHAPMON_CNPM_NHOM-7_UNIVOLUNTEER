@@ -45,6 +45,12 @@ cd backend
 npm test
 ```
 
+Để chạy kiểm thử HTTP thật (tự khởi động backend trên cổng tạm và CSDL tạm, kiểm tra 6 tuyến API chính cùng UTF-8 BOM `\uFEFF` của `export-csv`, và tự dọn dẹp sau khi kết thúc):
+```bash
+cd backend
+npm run test:http
+```
+
 ### Bước 3: Cài đặt & Chạy Frontend (Cổng 5173)
 ```bash
 cd frontend
