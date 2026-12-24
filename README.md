@@ -85,6 +85,22 @@ Dự án đã cấu hình sẵn `vercel.json`, `api/index.ts`, `package.json` (`
    - *Lưu ý khi chạy cục bộ (`localhost`):* Nếu chưa tạo file `.env` có cấu hình SMTP/Resend, hệ thống sẽ tự in mã OTP 6 số ra cửa sổ Terminal của Backend để thuận tiện kiểm thử (không trả OTP qua JSON API). Xem mẫu tại [`.env.example`](.env.example).
 3. Lưu ý về SQLite trên Vercel: Khi chạy trên Vercel Serverless (`VERCEL=1`), dữ liệu được lưu tạm tại `/tmp/univolunteer.db` nên sẽ làm mới khi serverless instance khởi động lại (cold start).
 
+### 7.1. Triển khai trên Azure App Service (Lưu trữ SQLite bền vững)
+1. **Phân biệt `/home` và `wwwroot`:**
+   - `/home/site/wwwroot` là **thư mục ứng dụng** chứa mã nguồn build — sẽ bị ghi đè mỗi lần deploy lại, vì vậy **không đặt file SQLite trong `wwwroot`**.
+   - `/home/data/univolunteer.db` nằm trong vùng lưu trữ bền vững `/home` của Azure App Service (dữ liệu được giữ lại sau khi restart hoặc redeploy).
+   - Backend tự động phát hiện môi trường Azure App Service (`WEBSITE_SITE_NAME` hoặc `WEBSITE_INSTANCE_ID`) để mặc định dùng `/home/data/univolunteer.db`, tự kiểm tra quyền ghi khi khởi tạo và ghi cảnh báo `[DB Warning]` nếu đường dẫn trỏ vào thư mục tạm (`/tmp`, `os.tmpdir()`) hoặc `wwwroot`.
+2. **Biến môi trường khuyến nghị** (*Azure Portal → App Service → Settings → Environment variables*):
+   - `DB_PATH=/home/data/univolunteer.db` *(được ưu tiên cao hơn mọi đường dẫn mặc định)*.
+   - `JWT_SECRET`: chuỗi bí mật mạnh dài tối thiểu 32 ký tự (`openssl rand -hex 32`).
+   - `ADMIN_PASSWORD`: mật khẩu quản trị mạnh (khuyến nghị tối thiểu 12 ký tự, bắt buộc khi khởi tạo DB mới).
+   - `ADMIN_EMAIL` *(tùy chọn, mặc định `adminnguyendangiang@gmail.com`)*.
+   - `CORS_ORIGINS` *(khuyến nghị đặt đúng domain frontend nếu chạy khác nguồn gốc)*.
+   - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` hoặc `RESEND_API_KEY` *(tùy chọn, dùng cho OTP Quên mật khẩu)*.
+3. **Giới hạn của SQLite khi scale:**
+   - SQLite là CSDL dạng file đơn lẻ nên chỉ phù hợp khi chạy **1 instance** (single instance).
+   - Khi bật **scale out nhiều instance** trên Azure App Service, nhiều tiến trình cùng ghi vào một file SQLite trên ổ đĩa mạng `/home` có thể gây khóa file (`SQLITE_BUSY`), giảm hiệu năng hoặc lệch dữ liệu. Nếu cần scale ngang, hãy chuyển sang CSDL quan hệ tập trung như **Azure Database for PostgreSQL** hoặc **Azure SQL Database**.
+
 ## 8. Quản lý Dự án (Jira Scrum) & Triển khai (Theo Hướng dẫn Thực hành Chương 2–4)
 - **Bảng Jira Scrum (Product Backlog, 5 Epics, User Stories, Subtasks & Labels):**&#8203; [Jira NHOM7 - UniVolunteer](https://nguyendangiang29032007.atlassian.net/jira/software/projects/NHOM7/boards/5/backlog)
 - **Website triển khai (Azure):**&#8203; [https://univolunteer.azurewebsites.net/](https://univolunteer.azurewebsites.net/)

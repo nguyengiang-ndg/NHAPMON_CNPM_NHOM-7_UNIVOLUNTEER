@@ -1,5 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs';
+import os from 'node:os';
 
 export interface SqliteRunResult {
   changes: number;
@@ -36,20 +37,82 @@ const DatabaseSync = sqliteMod.DatabaseSync;
 
 let sharedDb: SqliteDatabase | null = null;
 
-export function resolveDefaultDbPath(): string {
-  if (process.env.DB_PATH) {
-    return process.env.DB_PATH;
+export function isAzureAppService(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(env.WEBSITE_SITE_NAME?.trim() || env.WEBSITE_INSTANCE_ID?.trim());
+}
+
+export function resolveDefaultDbPath(env: NodeJS.ProcessEnv = process.env): string {
+  const configuredPath = env.DB_PATH?.trim();
+  if (configuredPath) {
+    return configuredPath;
   }
-  if (process.env.VERCEL === '1') {
+  if (env.VERCEL === '1') {
     return '/tmp/univolunteer.db';
+  }
+  if (isAzureAppService(env)) {
+    const homeDir = env.HOME?.trim();
+    if (homeDir && !/[\\/]wwwroot(?:[\\/]|$)/i.test(homeDir)) {
+      if (homeDir.startsWith('/')) {
+        return path.posix.join(homeDir, 'data', 'univolunteer.db');
+      }
+      return path.join(homeDir, 'data', 'univolunteer.db');
+    }
+    return '/home/data/univolunteer.db';
   }
   return path.resolve(__dirname, '../../data/univolunteer.db');
 }
 
+export function warnIfEphemeralDbPath(targetPath: string): boolean {
+  if (!targetPath || targetPath === ':memory:') {
+    return false;
+  }
+
+  const normalized = targetPath.replace(/\\/g, '/').toLowerCase();
+  const normalizedTmpDir = path.resolve(os.tmpdir()).replace(/\\/g, '/').toLowerCase().replace(/\/$/, '');
+  const resolvedNormalized = path.resolve(targetPath).replace(/\\/g, '/').toLowerCase();
+
+  const isWwwroot = /(?:^|\/)wwwroot(?:\/|$)/.test(normalized);
+  if (isWwwroot) {
+    console.warn(
+      `[DB Warning] Đường dẫn CSDL SQLite "${targetPath}" nằm trong thư mục ứng dụng (wwwroot). Dữ liệu có thể bị mất khi deploy lại hoặc lệch khi scale. Hãy đặt DB_PATH=/home/data/univolunteer.db trên Azure App Service.`
+    );
+    return true;
+  }
+
+  const isTempDir =
+    normalized === '/tmp' ||
+    normalized.startsWith('/tmp/') ||
+    normalized.startsWith('/var/tmp/') ||
+    resolvedNormalized === normalizedTmpDir ||
+    resolvedNormalized.startsWith(`${normalizedTmpDir}/`);
+
+  if (isTempDir) {
+    console.warn(
+      `[DB Warning] Đường dẫn CSDL SQLite "${targetPath}" nằm trong thư mục tạm. Dữ liệu có thể bị mất khi khởi động lại tiến trình hoặc deploy lại. Hãy đặt DB_PATH trỏ tới thư mục lưu trữ bền vững (ví dụ /home/data/univolunteer.db).`
+    );
+    return true;
+  }
+
+  return false;
+}
+
 export function createDatabase(dbPath?: string): SqliteDatabase {
-  const target = dbPath ?? resolveDefaultDbPath();
+  const target = dbPath?.trim() || resolveDefaultDbPath();
   if (target !== ':memory:') {
-    fs.mkdirSync(path.dirname(target), { recursive: true });
+    warnIfEphemeralDbPath(target);
+    const dir = path.dirname(target);
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.accessSync(dir, fs.constants.W_OK);
+      if (fs.existsSync(target)) {
+        fs.accessSync(target, fs.constants.W_OK);
+      }
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      throw new Error(
+        `Không có quyền ghi vào đường dẫn CSDL SQLite "${target}" (thư mục: "${dir}"). Vui lòng kiểm tra quyền ghi hoặc cấu hình lại biến môi trường DB_PATH. Chi tiết: ${detail}`
+      );
+    }
   }
 
   const db = new DatabaseSync(target);
