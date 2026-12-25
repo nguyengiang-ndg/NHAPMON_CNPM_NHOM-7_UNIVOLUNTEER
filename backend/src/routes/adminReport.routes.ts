@@ -362,8 +362,11 @@ export function createAdminReportRouter(
     try {
       const senderRole = req.query.senderRole ? String(req.query.senderRole) : undefined;
       const status = req.query.status ? String(req.query.status) : undefined;
-      const reports = arService.listReportsForAdmin(senderRole, status);
-      res.json({ reports });
+      const targetType = req.query.targetType ? String(req.query.targetType) : undefined;
+      const search = req.query.search ? String(req.query.search) : '';
+      const reports = arService.listReportsForAdmin(senderRole, status, targetType, search);
+      const summary = arService.getReportsSummary();
+      res.json({ reports, summary });
     } catch (err) {
       next(err);
     }

@@ -1170,7 +1170,12 @@ export class AdminReportService {
       .all(userId);
   }
 
-  public listReportsForAdmin(senderRole?: string, status?: string) {
+  public listReportsForAdmin(
+    senderRole?: string,
+    status?: string,
+    targetType?: string,
+    search = ''
+  ) {
     let sql = `
       SELECT
         rp.*,
@@ -1192,9 +1197,73 @@ export class AdminReportService {
       sql += ' AND rp.status = ?';
       params.push(status);
     }
+    if (targetType && targetType !== 'ALL') {
+      sql += ' AND rp.target_type = ?';
+      params.push(targetType);
+    }
 
-    sql += ' ORDER BY rp.created_at DESC';
-    return this.db.prepare(sql).all(...params);
+    sql += ' ORDER BY rp.created_at DESC, rp.id DESC';
+    const rows = this.db.prepare(sql).all(...params) as Array<Record<string, unknown>>;
+
+    const getActivityTitle = this.db.prepare('SELECT title FROM activities WHERE id = ?');
+    const getUserInfo = this.db.prepare('SELECT full_name, student_code, role FROM users WHERE id = ?');
+    const getProofInfo = this.db.prepare(
+      `SELECT a.title AS activity_title, u.full_name AS student_name
+       FROM proof_submissions ps
+       JOIN registrations r ON r.id = ps.registration_id
+       JOIN activities a ON a.id = r.activity_id
+       JOIN users u ON u.id = r.student_id
+       WHERE ps.id = ?`
+    );
+
+    const enriched = rows.map((rp) => {
+      let targetLabel: string | null = null;
+      const tId = rp.target_id ? Number(rp.target_id) : null;
+      if (tId) {
+        if (rp.target_type === 'ACTIVITY') {
+          const act = getActivityTitle.get(tId) as { title?: string } | undefined;
+          targetLabel = act?.title ? `Hoạt động #${tId}: ${act.title}` : `Hoạt động #${tId}`;
+        } else if (rp.target_type === 'USER') {
+          const usr = getUserInfo.get(tId) as
+            | { full_name?: string; student_code?: string; role?: string }
+            | undefined;
+          targetLabel = usr?.full_name
+            ? `Tài khoản #${tId}: ${usr.full_name}${usr.student_code ? ` (${usr.student_code})` : ''}`
+            : `Tài khoản #${tId}`;
+        } else if (rp.target_type === 'PROOF') {
+          const pf = getProofInfo.get(tId) as
+            | { activity_title?: string; student_name?: string }
+            | undefined;
+          targetLabel = pf?.activity_title
+            ? `Minh chứng #${tId}: ${pf.student_name} — ${pf.activity_title}`
+            : `Minh chứng #${tId}`;
+        }
+      }
+      return {
+        ...rp,
+        target_label: targetLabel
+      };
+    });
+
+    const q = removeDiacritics(search.trim().toLowerCase());
+    if (!q) return enriched;
+
+    return enriched.filter((rp: Record<string, unknown>) => {
+      const haystack = removeDiacritics(
+        `${rp.title || ''} ${rp.content || ''} ${rp.reporter_name || ''} ${rp.reporter_email || ''} ${rp.reporter_student_code || ''} ${rp.target_label || ''}`.toLowerCase()
+      );
+      return haystack.includes(q);
+    });
+  }
+
+  public getReportsSummary() {
+    const count = (sql: string) => Number((this.db.prepare(sql).get() as { cnt: number }).cnt || 0);
+    return {
+      total: count('SELECT COUNT(*) AS cnt FROM reports'),
+      open: count("SELECT COUNT(*) AS cnt FROM reports WHERE status = 'OPEN'"),
+      inProgress: count("SELECT COUNT(*) AS cnt FROM reports WHERE status = 'IN_PROGRESS'"),
+      resolved: count("SELECT COUNT(*) AS cnt FROM reports WHERE status = 'RESOLVED'")
+    };
   }
 
   public resolveReport(
