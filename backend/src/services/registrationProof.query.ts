@@ -431,7 +431,7 @@ export class RegistrationProofQuery extends RegistrationProofReview {
       )
       .get(activityId) as unknown as AttendanceSessionRecord | undefined;
 
-    let session: ReturnType<RegistrationProofService['formatSessionForManager']> | null = null;
+    let session: ReturnType<RegistrationProofReview['formatSessionForManager']> | null = null;
     if (rawSession) {
       if (now.getTime() > new Date(rawSession.expires_at).getTime()) {
         this.db
