@@ -323,8 +323,8 @@ expect(notifs.some((n) => n.message === 'Hệ thống bảo trì lúc 0h')).toBe
 
     adminService.reviewActivityProposal(act1.id, 'APPROVE');
     const rpService = new RegistrationProofService(db);
-    const reg = rpService.registerActivity(sv.id, act1.id, 'Xin tham gia') as { id: number };
-    rpService.reviewRegistration(mgr.id, reg.id, 'APPROVE');
+    const { registration } = rpService.registerActivity(sv.id, act1.id, 'Xin tham gia');
+    rpService.reviewRegistration(mgr.id, registration.id, 'APPROVE');
 
     // 2. Act
     const analytics = adminService.getAdminAnalytics();
@@ -337,5 +337,57 @@ expect(notifs.some((n) => n.message === 'Hệ thống bảo trì lúc 0h')).toBe
     expect(analytics.topActivities[0].fill_rate).toBe(10);
     expect(analytics.topStudents[0].student_code).toBe('21T1020601');
     expect(analytics.operationalMetrics.totalApprovedRegistrations).toBe(1);
+  });
+
+  it('listStudentsForAdmin() & adjustStudentPoints(): tìm không dấu, lọc trạng thái/học kỳ, điều chỉnh điểm thủ công và xuất CSV theo bộ lọc', () => {
+    // 1. Arrange
+    const sv1 = authService.registerStudent({
+      email: 'sv.nangcap1@gmail.com',
+      studentCode: '21T1020701',
+      fullName: 'Nguyễn Thị Bảo Ngọc',
+      dob: '2004-02-14',
+      phone: '0912345701',
+      password: 'password123'
+    }).user;
+    const sv2 = authService.registerStudent({
+      email: 'sv.nangcap2@gmail.com',
+      studentCode: '21T1020702',
+      fullName: 'Trần Quốc Hưng',
+      dob: '2004-03-15',
+      phone: '0912345702',
+      password: 'password123'
+    }).user;
+    adminService.toggleUserLock(sv2.id, true);
+
+    // 2. Act
+    const adjustRes = adminService.adjustStudentPoints(sv1.id, {
+      points: 5,
+      semester: 'HK1_2026',
+      reason: 'Cộng bổ sung điểm theo khiếu nại minh chứng hợp lệ'
+    });
+    const noDiacritics = adminService.listStudentsForAdmin({ search: 'bao ngoc' });
+    const lockedOnly = adminService.listStudentsForAdmin({ status: 'LOCKED' });
+    const semPoints = adminService.listStudentsForAdmin({
+      semester: 'HK1_2026',
+      sortBy: 'points_desc'
+    });
+    const csvActive = adminService.exportStudentsSummaryCsv({ status: 'ACTIVE', semester: 'HK1_2026' });
+    const detail = adminService.getStudentFullDetailForAdmin(sv1.id);
+
+    // 3. Assert
+    expect(adjustRes.totalPoints).toBe(5);
+    expect(noDiacritics.length).toBe(1);
+    expect(noDiacritics[0].student_code).toBe('21T1020701');
+    expect(lockedOnly.length).toBe(1);
+    expect(lockedOnly[0].student_code).toBe('21T1020702');
+    expect(semPoints[0].student_code).toBe('21T1020701');
+    expect(semPoints[0].total_points).toBe(5);
+    expect(csvActive).toContain('21T1020701');
+    expect(csvActive).not.toContain('21T1020702');
+    expect(detail.pointAdjustments.length).toBe(1);
+    expect(detail.student.total_points).toBe(5);
+    expect(() =>
+      adminService.adjustStudentPoints(sv1.id, { points: 0, reason: 'Không hợp lệ' })
+    ).toThrow(/khác 0/);
   });
 });
