@@ -8,6 +8,7 @@ import {
   ClipboardList,
   Flag,
   HeartHandshake,
+  History,
   Home,
   LogIn,
   LogOut,
@@ -33,7 +34,8 @@ export type PageKey =
   | 'admin-managers'
   | 'admin-activities'
   | 'admin-students'
-  | 'admin-reports';
+  | 'admin-reports'
+  | 'admin-audit-logs';
 
 interface NavbarProps {
   currentPage: PageKey;
@@ -207,6 +209,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   <Flag className="w-4 h-4" />
                   Báo cáo
+                </button>
+                <button
+                  onClick={() => onNavigate('admin-audit-logs')}
+                  className={navButtonClass(currentPage === 'admin-audit-logs')}
+                >
+                  <History className="w-4 h-4" />
+                  Nhật ký
                 </button>
               </>
             )}
@@ -435,6 +444,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                   className={navButtonClass(currentPage === 'admin-reports')}
                 >
                   Báo cáo
+                </button>
+                <button
+                  onClick={() => onNavigate('admin-audit-logs')}
+                  className={navButtonClass(currentPage === 'admin-audit-logs')}
+                >
+                  Nhật ký
                 </button>
               </>
             )}

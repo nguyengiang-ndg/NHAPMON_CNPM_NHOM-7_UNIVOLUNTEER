@@ -214,3 +214,16 @@ export interface BroadcastRecord {
   sent_count: number;
   created_at: string;
 }
+
+export interface AuditLogItem {
+  id: number;
+  admin_id: number | null;
+  admin_name: string;
+  admin_email?: string | null;
+  action: string;
+  target_type: string;
+  target_id: number | null;
+  summary: string;
+  details: Record<string, unknown> | null;
+  created_at: string;
+}
