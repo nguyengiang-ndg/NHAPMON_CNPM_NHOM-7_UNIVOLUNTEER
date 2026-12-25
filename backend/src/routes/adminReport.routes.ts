@@ -104,12 +104,31 @@ export function createAdminReportRouter(
   router.get('/admin/managers', authenticate, requireRole('ADMIN'), (req, res, next) => {
     try {
       const status = req.query.status ? String(req.query.status) : undefined;
-      const managers = arService.listManagers(status);
+      const search = req.query.search ? String(req.query.search) : '';
+      const managers = arService.listManagers(status, search);
       res.json({ managers });
     } catch (err) {
       next(err);
     }
   });
+
+  router.post(
+    '/admin/managers/bulk-approve',
+    authenticate,
+    requireRole('ADMIN'),
+    (req: AuthRequest, res, next) => {
+      try {
+        const ids = Array.isArray(req.body?.managerIds) ? req.body.managerIds : [];
+        const result = arService.bulkApproveManagers(ids, req.authUser!.userId);
+        res.json({
+          message: `Đã duyệt hàng loạt ${result.approvedIds.length} tài khoản Quản lý.`,
+          ...result
+        });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
 
   router.post('/admin/managers/:id/review', authenticate, requireRole('ADMIN'), (req: AuthRequest, res, next) => {
     try {
@@ -216,12 +235,83 @@ export function createAdminReportRouter(
   router.get('/admin/activities', authenticate, requireRole('ADMIN'), (req, res, next) => {
     try {
       const status = req.query.status ? String(req.query.status) : undefined;
-      const activities = arService.listActivitiesForAdmin(status);
+      const search = req.query.search ? String(req.query.search) : '';
+      const activities = arService.listActivitiesForAdmin(status, search);
       res.json({ activities });
     } catch (err) {
       next(err);
     }
   });
+
+  router.get(
+    '/admin/activities/export-csv',
+    authenticate,
+    requireRole('ADMIN'),
+    (req: AuthRequest, res, next) => {
+      try {
+        const status = req.query.status ? String(req.query.status) : undefined;
+        const search = req.query.search ? String(req.query.search) : '';
+        const csv = arService.exportActivitiesSummaryCsv(status, search);
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename="bao-cao-hoat-dong.csv"'
+        );
+        res.send(csv);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/admin/activities/bulk-approve',
+    authenticate,
+    requireRole('ADMIN'),
+    (req: AuthRequest, res, next) => {
+      try {
+        const ids = Array.isArray(req.body?.activityIds) ? req.body.activityIds : [];
+        const result = arService.bulkApproveActivities(ids, req.authUser!.userId);
+        res.json({
+          message: `Đã duyệt hàng loạt ${result.approvedIds.length} hoạt động.`,
+          ...result
+        });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.get('/admin/activities/:id/detail', authenticate, requireRole('ADMIN'), (req, res, next) => {
+    try {
+      const detail = arService.getActivityDetailForAdmin(Number(req.params.id));
+      res.json(detail);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post(
+    '/admin/activities/:id/force-cancel',
+    authenticate,
+    requireRole('ADMIN'),
+    (req: AuthRequest, res, next) => {
+      try {
+        const reason = String(req.body?.reason || '');
+        const activity = arService.forceCancelActivityByAdmin(
+          Number(req.params.id),
+          reason,
+          req.authUser!.userId
+        );
+        res.json({
+          message: 'Đã đình chỉ hoạt động và gửi thông báo tới Quản lý cùng các sinh viên.',
+          activity
+        });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
 
   router.post('/admin/activities/:id/review', authenticate, requireRole('ADMIN'), (req: AuthRequest, res, next) => {
     try {

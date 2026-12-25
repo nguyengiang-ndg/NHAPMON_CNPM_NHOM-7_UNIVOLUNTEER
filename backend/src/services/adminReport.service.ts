@@ -278,7 +278,7 @@ export class AdminReportService {
 
   // ======================== QUẢN LÝ TÀI KHOẢN QUẢN LÝ & SINH VIÊN ========================
 
-  public listManagers(status?: string) {
+  public listManagers(status?: string, search = '') {
     let sql = "SELECT * FROM users WHERE role = 'MANAGER'";
     const params: unknown[] = [];
     if (status && status !== 'ALL') {
@@ -287,14 +287,78 @@ export class AdminReportService {
     }
     sql += ' ORDER BY created_at DESC';
     const rows = this.db.prepare(sql).all(...params) as unknown as UserRecord[];
-    return rows.map((u) => ({
-      ...toSafeUser(u),
-      reject_reason: u.reject_reason,
-      activity_count: Number(
-        (this.db.prepare('SELECT COUNT(*) AS cnt FROM activities WHERE manager_id = ?').get(u.id) as { cnt: number })
-          .cnt || 0
-      )
-    }));
+    const q = removeDiacritics(search.trim().toLowerCase());
+    return rows
+      .map((u) => ({
+        ...toSafeUser(u),
+        reject_reason: u.reject_reason,
+        activity_count: Number(
+          (this.db.prepare('SELECT COUNT(*) AS cnt FROM activities WHERE manager_id = ?').get(u.id) as { cnt: number })
+            .cnt || 0
+        )
+      }))
+      .filter((m) => {
+        if (!q) return true;
+        const haystack = removeDiacritics(
+          `${m.full_name} ${m.email} ${m.phone} ${m.address || ''}`.toLowerCase()
+        );
+        return haystack.includes(q);
+      });
+  }
+
+  public bulkApproveManagers(managerIds: number[], adminId?: number) {
+    const uniqueIds = Array.from(
+      new Set((Array.isArray(managerIds) ? managerIds : []).map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))
+    );
+    if (uniqueIds.length === 0) {
+      throw new AppError('Vui lòng chọn ít nhất 1 tài khoản Quản lý để duyệt hàng loạt.', 400);
+    }
+
+    const approvedIds: number[] = [];
+    const skippedIds: number[] = [];
+
+    this.db.exec('BEGIN');
+    try {
+      const getMgr = this.db.prepare("SELECT * FROM users WHERE id = ? AND role = 'MANAGER'");
+      const approveStmt = this.db.prepare(
+        "UPDATE users SET status = 'ACTIVE', reject_reason = NULL WHERE id = ?"
+      );
+      const notifStmt = this.db.prepare(
+        'INSERT INTO notifications (user_id, title, message, type) VALUES (?, ?, ?, ?)'
+      );
+
+      for (const id of uniqueIds) {
+        const mgr = getMgr.get(id) as unknown as UserRecord | undefined;
+        if (!mgr || mgr.status !== 'PENDING') {
+          skippedIds.push(id);
+          continue;
+        }
+        approveStmt.run(id);
+        notifStmt.run(
+          id,
+          'Tài khoản Quản lý đã được duyệt',
+          'Chúc mừng! Admin đã phê duyệt tài khoản Quản lý hoạt động của bạn.',
+          'SUCCESS'
+        );
+        approvedIds.push(id);
+      }
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    if (approvedIds.length > 0) {
+      this.recordAuditLog({
+        adminId,
+        action: 'BULK_APPROVE_MANAGERS',
+        targetType: 'USER',
+        summary: `Duyệt hàng loạt ${approvedIds.length} tài khoản Quản lý`,
+        details: { approvedIds, skippedIds }
+      });
+    }
+
+    return { approvedIds, skippedIds };
   }
 
   public reviewManagerAccount(
@@ -628,7 +692,7 @@ export class AdminReportService {
 
   // ======================== DUYỆT & HỦY HOẠT ĐỘNG ========================
 
-  public listActivitiesForAdmin(status?: string) {
+  public listActivitiesForAdmin(status?: string, search = '') {
     let sql = `
       SELECT
         a.*,
@@ -645,7 +709,259 @@ export class AdminReportService {
       params.push(status);
     }
     sql += ' ORDER BY a.created_at DESC';
-    return this.db.prepare(sql).all(...params);
+    const rows = this.db.prepare(sql).all(...params) as Array<Record<string, unknown>>;
+    const q = removeDiacritics(search.trim().toLowerCase());
+    if (!q) return rows;
+    return rows.filter((a) => {
+      const haystack = removeDiacritics(
+        `${a.title || ''} ${a.location || ''} ${a.manager_name || ''} ${a.manager_email || ''}`.toLowerCase()
+      );
+      return haystack.includes(q);
+    });
+  }
+
+  public getActivityDetailForAdmin(activityId: number) {
+    const activity = this.db
+      .prepare(
+        `SELECT
+          a.*,
+          u.full_name AS manager_name,
+          u.email AS manager_email,
+          u.phone AS manager_phone,
+          (SELECT COUNT(*) FROM registrations r WHERE r.activity_id = a.id AND r.status IN ('APPROVED', 'CANCEL_REQUESTED')) AS approved_count
+        FROM activities a
+        JOIN users u ON u.id = a.manager_id
+        WHERE a.id = ?`
+      )
+      .get(activityId);
+
+    if (!activity) {
+      throw new AppError('Không tìm thấy hoạt động.', 404);
+    }
+
+    const registrations = this.db
+      .prepare(
+        `SELECT
+          r.id AS registration_id,
+          r.status AS registration_status,
+          r.note_to_manager,
+          r.registered_at,
+          u.id AS student_id,
+          u.full_name AS student_name,
+          u.student_code,
+          u.email AS student_email,
+          u.phone AS student_phone,
+          ar.checked_in_at,
+          ar.method AS checkin_method,
+          ps.status AS proof_status,
+          ps.image_url AS proof_image_url
+        FROM registrations r
+        JOIN users u ON u.id = r.student_id
+        LEFT JOIN attendance_records ar ON ar.registration_id = r.id
+        LEFT JOIN proof_submissions ps ON ps.registration_id = r.id
+        WHERE r.activity_id = ?
+        ORDER BY r.registered_at ASC`
+      )
+      .all(activityId);
+
+    const waitlist = this.db
+      .prepare(
+        `SELECT
+          w.id AS waitlist_id,
+          w.status AS waitlist_status,
+          w.created_at,
+          u.id AS student_id,
+          u.full_name AS student_name,
+          u.student_code,
+          u.email AS student_email
+        FROM activity_waitlists w
+        JOIN users u ON u.id = w.student_id
+        WHERE w.activity_id = ?
+        ORDER BY w.created_at ASC, w.id ASC`
+      )
+      .all(activityId);
+
+    return { activity, registrations, waitlist };
+  }
+
+  public bulkApproveActivities(activityIds: number[], adminId?: number) {
+    const uniqueIds = Array.from(
+      new Set((Array.isArray(activityIds) ? activityIds : []).map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))
+    );
+    if (uniqueIds.length === 0) {
+      throw new AppError('Vui lòng chọn ít nhất 1 hoạt động để duyệt hàng loạt.', 400);
+    }
+
+    const approvedIds: number[] = [];
+    const skippedIds: number[] = [];
+
+    this.db.exec('BEGIN');
+    try {
+      const getAct = this.db.prepare('SELECT * FROM activities WHERE id = ?');
+      const approveStmt = this.db.prepare(
+        "UPDATE activities SET status = 'APPROVED', reject_reason = NULL WHERE id = ?"
+      );
+      const notifStmt = this.db.prepare(
+        'INSERT INTO notifications (user_id, title, message, type) VALUES (?, ?, ?, ?)'
+      );
+
+      for (const id of uniqueIds) {
+        const act = getAct.get(id) as Record<string, unknown> | undefined;
+        if (!act || act.status !== 'PENDING_APPROVAL') {
+          skippedIds.push(id);
+          continue;
+        }
+        approveStmt.run(id);
+        notifStmt.run(
+          act.manager_id,
+          'Hoạt động đã được Admin phê duyệt',
+          `Hoạt động "${act.title}" đã được duyệt và hiển thị công khai cho sinh viên đăng ký.`,
+          'SUCCESS'
+        );
+        approvedIds.push(id);
+      }
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    if (approvedIds.length > 0) {
+      this.recordAuditLog({
+        adminId,
+        action: 'BULK_APPROVE_ACTIVITIES',
+        targetType: 'ACTIVITY',
+        summary: `Duyệt hàng loạt ${approvedIds.length} hoạt động tình nguyện`,
+        details: { approvedIds, skippedIds }
+      });
+    }
+
+    return { approvedIds, skippedIds };
+  }
+
+  public forceCancelActivityByAdmin(activityId: number, reason: string, adminId?: number) {
+    const cleanReason = (reason || '').trim();
+    if (cleanReason.length < 3) {
+      throw new AppError('Vui lòng nhập lý do đình chỉ/hủy hoạt động (tối thiểu 3 ký tự).', 400);
+    }
+
+    const act = this.db
+      .prepare('SELECT * FROM activities WHERE id = ?')
+      .get(activityId) as Record<string, unknown> | undefined;
+
+    if (!act) {
+      throw new AppError('Không tìm thấy hoạt động.', 404);
+    }
+    if (act.status !== 'APPROVED' && act.status !== 'CANCEL_REQUESTED') {
+      throw new AppError('Chỉ có thể đình chỉ trực tiếp hoạt động đang công khai hoặc đang chờ hủy.', 400);
+    }
+
+    this.db.exec('BEGIN');
+    try {
+      this.db
+        .prepare("UPDATE activities SET status = 'CANCELLED', cancel_reason = ? WHERE id = ?")
+        .run(`[Admin đình chỉ] ${cleanReason}`, activityId);
+
+      const insertNotif = this.db.prepare(
+        'INSERT INTO notifications (user_id, title, message, type) VALUES (?, ?, ?, ?)'
+      );
+
+      insertNotif.run(
+        act.manager_id,
+        'Hoạt động đã bị Admin đình chỉ/hủy bỏ',
+        `Admin đã trực tiếp hủy hoạt động "${act.title}". Lý do: ${cleanReason}`,
+        'ERROR'
+      );
+
+      const regs = this.db
+        .prepare(
+          "SELECT student_id FROM registrations WHERE activity_id = ? AND status IN ('PENDING', 'APPROVED', 'CANCEL_REQUESTED')"
+        )
+        .all(activityId) as Array<{ student_id: number }>;
+
+      for (const r of regs) {
+        insertNotif.run(
+          r.student_id,
+          'Hoạt động tình nguyện đã bị Nhà trường hủy bỏ',
+          `Hoạt động "${act.title}" đã bị Admin đình chỉ. Lý do: ${cleanReason}`,
+          'WARNING'
+        );
+      }
+
+      const waitlistRegs = this.db
+        .prepare(
+          "SELECT student_id FROM activity_waitlists WHERE activity_id = ? AND status IN ('WAITING', 'NOTIFIED')"
+        )
+        .all(activityId) as Array<{ student_id: number }>;
+
+      if (waitlistRegs.length > 0) {
+        this.db
+          .prepare(
+            "UPDATE activity_waitlists SET status = 'CANCELLED', updated_at = datetime('now', '+7 hours') WHERE activity_id = ? AND status IN ('WAITING', 'NOTIFIED')"
+          )
+          .run(activityId);
+
+        for (const w of waitlistRegs) {
+          insertNotif.run(
+            w.student_id,
+            'Hoạt động trong danh sách chờ đã bị hủy bỏ',
+            `Hoạt động "${act.title}" đã bị Admin đình chỉ. Lý do: ${cleanReason}`,
+            'WARNING'
+          );
+        }
+      }
+
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    this.recordAuditLog({
+      adminId,
+      action: 'FORCE_CANCEL_ACTIVITY',
+      targetType: 'ACTIVITY',
+      targetId: activityId,
+      summary: `Đình chỉ/hủy trực tiếp hoạt động "${act.title}"`,
+      details: { title: act.title, reason: cleanReason }
+    });
+
+    return this.db.prepare('SELECT * FROM activities WHERE id = ?').get(activityId);
+  }
+
+  public exportActivitiesSummaryCsv(status?: string, search = ''): string {
+    const activities = this.listActivitiesForAdmin(status, search) as Array<Record<string, unknown>>;
+    const header = [
+      'ID',
+      'Tên hoạt động',
+      'Quản lý phụ trách',
+      'Email Quản lý',
+      'Địa điểm',
+      'Thời gian bắt đầu',
+      'Thời gian kết thúc',
+      'SV đã duyệt',
+      'Số lượng tối đa',
+      'Điểm rèn luyện',
+      'Trạng thái'
+    ].join(',');
+
+    const rows = activities.map((a) =>
+      [
+        escapeCsvCell(Number(a.id)),
+        escapeCsvCell(String(a.title ?? '')),
+        escapeCsvCell(String(a.manager_name ?? '')),
+        escapeCsvCell(String(a.manager_email ?? '')),
+        escapeCsvCell(String(a.location ?? '')),
+        escapeCsvCell(String(a.start_time ?? '')),
+        escapeCsvCell(String(a.end_time ?? '')),
+        escapeCsvCell(Number(a.approved_count ?? 0)),
+        escapeCsvCell(Number(a.max_participants ?? 0)),
+        escapeCsvCell(Number(a.training_points ?? 0)),
+        escapeCsvCell(String(a.status ?? ''))
+      ].join(',')
+    );
+
+    return `\uFEFF${[header, ...rows].join('\r\n')}\r\n`;
   }
 
   public reviewActivityProposal(
