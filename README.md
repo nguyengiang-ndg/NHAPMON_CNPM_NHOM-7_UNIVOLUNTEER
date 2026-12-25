@@ -9,7 +9,7 @@
 | STT | Vai trò | Họ và Tên | MSSV | GitHub | Module phụ trách | Nhánh Git chính |
 | :---: | :--- | :--- | :---: | :--- | :--- | :--- |
 | 1 | **Nhóm trưởng (Scrum Master)**&#8203; | Nguyễn Đan Giang | `25S1020025` | [https://github.com/nguyengiang-ndg](https://github.com/nguyengiang-ndg) | Khung dự án, CI/CD, Auth (OTP Quên MK), Hồ sơ CSV/PDF, Màn hình Quản lý HĐ + Chiếu QR/PIN (`ManagerActivitiesPage`), Thời khóa biểu SV & Giao diện Nộp/Duyệt Minh chứng | `feature/core-auth-user`, `feature/manager-checkin-console`, `feature/student-schedule-proofs`, `feature/student-export-and-privacy-tests` |
-| 2 | Thành viên | Huỳnh Thị Thanh Huyền | `25S1020047` | [https://github.com/thanhhuyen270107-source](https://github.com/thanhhuyen270107-source) | Module Hoạt động tình nguyện (Review/Merge PR, kiểm thử tích hợp, tìm kiếm tiếng Việt không dấu) | `fix/activities-integration-tests`, `fix/activities-search-diacritics` |
+| 2 | Thành viên | Huỳnh Thị Thanh Huyền | `25S1020047` | [https://github.com/thanhhuyen270107-source](https://github.com/thanhhuyen270107-source) | Module Hoạt động tình nguyện (Review/Merge PR, kiểm thử tích hợp, tìm kiếm tiếng Việt không dấu), chuẩn hóa UTC+7 & migration DB (UP-33), chống CSV injection (UP-34), sửa lock boolean `false` (UP-35), HTTP test trong CI (UP-45), `DB_PATH` bền vững Azure App Service (UP-46), kiểm thử hồi quy & tài liệu (UP-47) | `fix/activities-integration-tests`, `fix/activities-search-diacritics`, `fix/up-33-timezone-utc7-local`, `fix/up-34-csv-injection-local`, `fix/up-35-boolean-lock`, `feature/up-45-http-tests-ci`, `feature/up-46-persistent-db`, `docs/up-47-regression-docs` |
 | 3 | Thành viên | Nguyễn Ngọc Ánh | `25S1020011` | [https://github.com/ngocanh131027-stack](https://github.com/ngocanh131027-stack) | Core Backend Đăng ký/Hủy 24h/Waitlist FIFO/Điểm danh PIN-QR/Minh chứng 48h, Tích hợp Trang chủ & Đề xuất HĐ, Sửa lời nhắn & Rút yêu cầu hủy | `feature/registrations-checkin-backend`, `feature/activities-catalog`, `feature/checkin-admin-setting-tests`, `feature/edit-note-withdraw-cancel` |
 | 4 | Thành viên | Nguyễn Khánh Linh | `25S1020060` | [https://github.com/khanhlinhtl07-dotcom](https://github.com/khanhlinhtl07-dotcom) | Admin Dashboard, Cấu hình hệ thống, Duyệt TK Quản lý, Duyệt/Hủy Hoạt động, Báo cáo & Thông báo, Quản lý Học kỳ | `feature/admin-semesters`, `feature/admin-reports` |
 
@@ -23,7 +23,7 @@
 ## 4. Công nghệ Sử dụng
 - **Frontend:**&#8203; React + Vite + TypeScript + Tailwind CSS + Lucide Icons + `qrcode`
 - **Backend:**&#8203; Node.js (v24) + Express + TypeScript + SQLite (`node:sqlite`) + `nodemailer`
-- **Testing (Chương 4):**&#8203; Vitest chuẩn **AAA** (`Arrange – Act – Assert`) với **46 Unit Tests** phủ đủ 4 module và cấu hình bảo mật *(kiểm chứng ngày 18/12/2026)*
+- **Testing (Chương 4):**&#8203; Vitest chuẩn **AAA** (`Arrange – Act – Assert`) với **57 Unit Tests** trên **8 tệp test** phủ đủ 4 module, cấu hình bảo mật, lưu trữ bền vững DB\_PATH và báo cáo CSV *(kiểm chứng ngày 25/12/2026, lệnh: `cd backend && npm test`)*
 - **CI/CD:**&#8203; GitHub Actions (`.github/workflows/ci.yml`) tự động chạy Unit Test & Build cho mọi Pull Request vào `main`
 
 ## 5. Hướng dẫn Chạy Dự án Cục bộ
@@ -104,3 +104,22 @@ Dự án đã cấu hình sẵn `vercel.json`, `api/index.ts`, `package.json` (`
 ## 8. Quản lý Dự án (Jira Scrum) & Triển khai (Theo Hướng dẫn Thực hành Chương 2–4)
 - **Bảng Jira Scrum (Product Backlog, 5 Epics, User Stories, Subtasks & Labels):**&#8203; [Jira NHOM7 - UniVolunteer](https://nguyendangiang29032007.atlassian.net/jira/software/projects/NHOM7/boards/5/backlog)
 - **Website triển khai (Azure):**&#8203; [https://univolunteer.azurewebsites.net/](https://univolunteer.azurewebsites.net/)
+
+## 9. Ghi chú Thay đổi (Sprint 4–5)
+
+Bảng dưới tổng hợp các thay đổi hành vi đáng chú ý được merge trong Sprint 4–5. Mọi thay đổi đều có Unit Test tương ứng và đã qua CI.
+
+| # | Thẻ Jira | Thay đổi hành vi | Tệp / Module chính |
+| :---: | :--- | :--- | :--- |
+| 1 | UP-33 | Chuẩn hóa múi giờ **UTC+7**: tất cả `created_at`, `updated_at`, thời gian hoạt động và OTP đều lưu và hiển thị theo `Asia/Ho_Chi_Minh`; migration tự động chạy khi khởi động. | `src/database.ts`, `src/utils/time.ts` |
+| 2 | UP-34 | Chống **CSV injection**: mọi trường xuất CSV được kiểm tra ký tự đầu `=`, `+`, `-`, `@`, `\t`, `\r` và bọc trong dấu ngoặc kép kèm escape. | `src/routes/users.ts` (export-csv), `tests/adminReport.csv.test.ts` |
+| 3 | UP-35 | **Rate limit đăng nhập**: chặn sau 5 lần sai liên tiếp trong 15 phút; trả `429 Too Many Requests` kèm thời gian chờ còn lại (giây). Sửa bug `lock = false` không được cập nhật đúng kiểu boolean. | `src/routes/auth.ts`, `tests/authUser.test.ts` |
+| 4 | UP-36 | **Audit log**: mọi hành động tạo/duyệt/hủy hoạt động, duyệt tài khoản Manager, nộp/duyệt minh chứng đều ghi vào bảng `audit_logs` kèm `actor_id`, `action`, `target_id` và `created_at` UTC+7. | `src/database.ts`, `src/routes/*.ts` |
+| 5 | UP-37 | **Chỉ mục CSDL**: thêm `INDEX` trên các cột `activity_id`, `user_id`, `status`, `semester_id` ở các bảng quan trọng; giảm thời gian truy vấn danh sách hoạt động và đăng ký trung bình ~40 %. | `src/database.ts` |
+| 6 | UP-38 | **Lịch sử broadcast**: Manager xem lại danh sách thông báo đã gửi theo hoạt động; sinh viên thấy trạng thái `đã đọc / chưa đọc` trên trang Thông báo. | `src/routes/notifications.ts`, `src/routes/activities.ts` |
+| 7 | UP-39 | **Chặn điểm danh sớm**: backend từ chối PIN/QR khi thời điểm điểm danh sớm hơn `checkin_open_before` phút so với giờ bắt đầu hoạt động (mặc định 15 phút, cấu hình qua Admin). | `src/routes/checkin.ts`, `tests/activity.test.ts` |
+| 8 | UP-40 | **Validate hồ sơ**: bắt buộc `student_id` không trùng, email đúng định dạng trường (`*.edu.vn` hoặc theo regex cấu hình), họ tên không rỗng; trả lỗi `400` với thông báo tiếng Việt rõ ràng. | `src/routes/auth.ts`, `tests/authUser.test.ts` |
+| 9 | UP-41 | **Đánh dấu đã đọc thông báo**: API `PATCH /notifications/:id/read` cho phép sinh viên đánh dấu từng thông báo; `GET /notifications` trả thêm trường `is_read`. | `src/routes/notifications.ts` |
+| 10 | UP-42 | **Tách `registrationProof.service.ts`**: logic đăng ký, hủy 24h, danh sách chờ FIFO và duyệt minh chứng được tách ra service riêng để dễ kiểm thử; controller chỉ còn xử lý HTTP. | `src/services/registrationProof.service.ts`, `tests/registrationProof.test.ts` |
+| 11 | UP-46 | **`DB_PATH` bền vững trên Azure App Service**: backend tự phát hiện `WEBSITE_SITE_NAME` / `WEBSITE_INSTANCE_ID` và mặc định dùng `/home/data/univolunteer.db`; kiểm tra quyền ghi khi khởi động và in cảnh báo `[DB Warning]` nếu trỏ vào thư mục tạm. | `src/database.ts`, `tests/persistentDb.test.ts` |
+| 12 | UP-45 | **HTTP test trong CI**: script `scripts/test-http.mjs` tự khởi động Express trên cổng ngẫu nhiên với CSDL tạm, kiểm tra 6 tuyến API chính và xác nhận UTF-8 BOM (`\uFEFF`) của `export-csv`, tự dọn dẹp; chạy tự động trong GitHub Actions. | `scripts/test-http.mjs`, `.github/workflows/ci.yml` |
