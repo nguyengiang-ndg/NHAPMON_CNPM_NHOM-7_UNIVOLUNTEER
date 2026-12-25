@@ -79,9 +79,13 @@ export function createAdminReportRouter(
     }
   });
 
-  router.put('/admin/settings/:key', authenticate, requireRole('ADMIN'), (req, res, next) => {
+  router.put('/admin/settings/:key', authenticate, requireRole('ADMIN'), (req: AuthRequest, res, next) => {
     try {
-      const setting = arService.updateSystemSetting(String(req.params.key), String(req.body.value));
+      const setting = arService.updateSystemSetting(
+        String(req.params.key),
+        String(req.body.value),
+        req.authUser!.userId
+      );
       res.json({ message: 'Cập nhật cấu hình thành công.', setting });
     } catch (err) {
       next(err);
@@ -98,13 +102,18 @@ export function createAdminReportRouter(
     }
   });
 
-  router.post('/admin/managers/:id/review', authenticate, requireRole('ADMIN'), (req, res, next) => {
+  router.post('/admin/managers/:id/review', authenticate, requireRole('ADMIN'), (req: AuthRequest, res, next) => {
     try {
       const { decision, rejectReason } = req.body as {
         decision: 'APPROVE' | 'REJECT';
         rejectReason?: string;
       };
-      const manager = arService.reviewManagerAccount(Number(req.params.id), decision, rejectReason);
+      const manager = arService.reviewManagerAccount(
+        Number(req.params.id),
+        decision,
+        rejectReason,
+        req.authUser!.userId
+      );
       res.json({
         message: decision === 'APPROVE' ? 'Đã duyệt tài khoản Quản lý.' : 'Đã từ chối tài khoản Quản lý.',
         manager
@@ -114,7 +123,7 @@ export function createAdminReportRouter(
     }
   });
 
- router.post('/admin/users/:id/lock', authenticate, requireRole('ADMIN'), (req, res, next) => {
+ router.post('/admin/users/:id/lock', authenticate, requireRole('ADMIN'), (req: AuthRequest, res, next) => {
   try {
     const parsedLock = parseBooleanFlag(req.body?.lock);
     if (parsedLock === null) {
@@ -123,7 +132,7 @@ export function createAdminReportRouter(
     }
 
     const targetUserId = Number(req.params.id);
-    const updatedUser = arService.toggleUserLock(targetUserId, parsedLock);
+    const updatedUser = arService.toggleUserLock(targetUserId, parsedLock, req.authUser!.userId);
     const statusMessage = parsedLock ? 'Đã khóa tài khoản.' : 'Đã mở khóa tài khoản.';
 
     res.json({ message: statusMessage, user: updatedUser });
@@ -178,13 +187,18 @@ router.get(
     }
   });
 
-  router.post('/admin/activities/:id/review', authenticate, requireRole('ADMIN'), (req, res, next) => {
+  router.post('/admin/activities/:id/review', authenticate, requireRole('ADMIN'), (req: AuthRequest, res, next) => {
     try {
       const { decision, rejectReason } = req.body as {
         decision: 'APPROVE' | 'REJECT';
         rejectReason?: string;
       };
-      const activity = arService.reviewActivityProposal(Number(req.params.id), decision, rejectReason);
+      const activity = arService.reviewActivityProposal(
+        Number(req.params.id),
+        decision,
+        rejectReason,
+        req.authUser!.userId
+      );
       res.json({
         message: decision === 'APPROVE' ? 'Đã duyệt hoạt động.' : 'Đã từ chối hoạt động.',
         activity
@@ -194,13 +208,18 @@ router.get(
     }
   });
 
-  router.post('/admin/activities/:id/review-cancel', authenticate, requireRole('ADMIN'), (req, res, next) => {
+  router.post('/admin/activities/:id/review-cancel', authenticate, requireRole('ADMIN'), (req: AuthRequest, res, next) => {
     try {
       const { decision, note } = req.body as {
         decision: 'APPROVE' | 'REJECT';
         note?: string;
       };
-      const activity = arService.reviewActivityCancelRequest(Number(req.params.id), decision, note);
+      const activity = arService.reviewActivityCancelRequest(
+        Number(req.params.id),
+        decision,
+        note,
+        req.authUser!.userId
+      );
       res.json({
         message:
           decision === 'APPROVE'
@@ -224,14 +243,31 @@ router.get(
     }
   });
 
-  router.put('/admin/reports/:id', authenticate, requireRole('ADMIN'), (req, res, next) => {
+  router.put('/admin/reports/:id', authenticate, requireRole('ADMIN'), (req: AuthRequest, res, next) => {
     try {
       const { status, adminResponse } = req.body as { status: ReportStatus; adminResponse: string };
-      const report = arService.resolveReport(Number(req.params.id), status, adminResponse || '');
+      const report = arService.resolveReport(
+        Number(req.params.id),
+        status,
+        adminResponse || '',
+        req.authUser!.userId
+      );
       res.json({
         message: 'Đã cập nhật xử lý báo cáo.',
         report
       });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/admin/audit-logs', authenticate, requireRole('ADMIN'), (req, res, next) => {
+    try {
+      const action = req.query.action ? String(req.query.action) : undefined;
+      const search = req.query.search ? String(req.query.search) : undefined;
+      const limit = req.query.limit ? Number(req.query.limit) : 60;
+      const logs = arService.listAuditLogs({ action, search, limit });
+      res.json({ logs });
     } catch (err) {
       next(err);
     }
@@ -258,7 +294,12 @@ router.get(
           message: string;
           targetRole: string;
         };
-        const result = arService.sendBroadcastNotification(title, message, targetRole);
+        const result = arService.sendBroadcastNotification(
+          title,
+          message,
+          targetRole,
+          req.authUser!.userId
+        );
         res.status(201).json({
           success: true,
           message: `Đã gửi thông báo đến ${result.sentCount} người dùng.`,

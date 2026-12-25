@@ -1,9 +1,93 @@
 import type { SqliteDatabase } from '../db/database';
 import { AppError, ReportStatus, ReportTargetType, UserRecord } from '../types/models';
 import { toSafeUser } from './authUser.service';
-import { escapeCsvCell } from '../utils/helpers';
+import { escapeCsvCell, removeDiacritics } from '../utils/helpers';
+
+export interface AuditLogInput {
+  adminId?: number | null;
+  action: string;
+  targetType: string;
+  targetId?: number | null;
+  summary: string;
+  details?: Record<string, unknown> | null;
+}
+
 export class AdminReportService {
   constructor(private readonly db: SqliteDatabase) {}
+
+  // ======================== NHẬT KÝ KIỂM TOÁN (AUDIT LOGS) ========================
+
+  public recordAuditLog(input: AuditLogInput) {
+    const detailsJson = input.details ? JSON.stringify(input.details) : null;
+    const res = this.db
+      .prepare(
+        `INSERT INTO admin_audit_logs (admin_id, action, target_type, target_id, summary, details_json)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        input.adminId ?? null,
+        input.action,
+        input.targetType,
+        input.targetId ?? null,
+        input.summary,
+        detailsJson
+      );
+    return Number(res.lastInsertRowid);
+  }
+
+  public listAuditLogs(filters: { action?: string; search?: string; limit?: number } = {}) {
+    const safeLimit = Math.min(Math.max(Math.trunc(Number(filters.limit) || 60), 1), 200);
+    let sql = `
+      SELECT
+        l.id,
+        l.admin_id,
+        l.action,
+        l.target_type,
+        l.target_id,
+        l.summary,
+        l.details_json,
+        l.created_at,
+        u.full_name AS admin_name,
+        u.email AS admin_email
+      FROM admin_audit_logs l
+      LEFT JOIN users u ON u.id = l.admin_id
+      WHERE 1=1
+    `;
+    const params: unknown[] = [];
+    if (filters.action && filters.action !== 'ALL') {
+      sql += ' AND l.action = ?';
+      params.push(filters.action);
+    }
+    sql += ' ORDER BY l.id DESC LIMIT ?';
+    params.push(safeLimit);
+
+    const rows = this.db.prepare(sql).all(...params) as Array<Record<string, unknown>>;
+    const q = removeDiacritics((filters.search || '').trim().toLowerCase());
+
+    return rows
+      .map((row) => {
+        let parsedDetails: Record<string, unknown> | null = null;
+        if (typeof row.details_json === 'string' && row.details_json.trim()) {
+          try {
+            parsedDetails = JSON.parse(row.details_json);
+          } catch {
+            parsedDetails = null;
+          }
+        }
+        return {
+          ...row,
+          admin_name: row.admin_name || 'Quản trị viên hệ thống',
+          details: parsedDetails
+        };
+      })
+      .filter((item: Record<string, unknown>) => {
+        if (!q) return true;
+        const haystack = removeDiacritics(
+          `${item.summary || ''} ${item.action || ''} ${item.target_type || ''} ${item.admin_name || ''} ${item.admin_email || ''} ${item.details_json || ''}`.toLowerCase()
+        );
+        return haystack.includes(q);
+      });
+  }
 
   // ======================== DASHBOARD & SETTINGS ========================
 
@@ -28,11 +112,14 @@ export class AdminReportService {
     return this.db.prepare('SELECT * FROM system_settings ORDER BY key ASC').all();
   }
 
-  public updateSystemSetting(key: string, value: string) {
-    const existing = this.db.prepare('SELECT * FROM system_settings WHERE key = ?').get(key);
+  public updateSystemSetting(key: string, value: string, adminId?: number) {
+    const existing = this.db
+      .prepare('SELECT * FROM system_settings WHERE key = ?')
+      .get(key) as Record<string, unknown> | undefined;
     if (!existing) {
       throw new AppError('Không tìm thấy tham số cấu hình.', 404);
     }
+    const oldValue = String(existing.value ?? '');
 
     if (key === 'REQUIRE_CHECKIN_FOR_PROOF') {
       if (value !== '0' && value !== '1') {
@@ -42,6 +129,13 @@ export class AdminReportService {
         );
       }
       this.db.prepare('UPDATE system_settings SET value = ? WHERE key = ?').run(value, key);
+      this.recordAuditLog({
+        adminId,
+        action: 'UPDATE_SETTING',
+        targetType: 'SETTING',
+        summary: `Cập nhật cấu hình ${key}: ${oldValue} → ${value}`,
+        details: { key, oldValue, newValue: value }
+      });
       return this.db.prepare('SELECT * FROM system_settings WHERE key = ?').get(key);
     }
 
@@ -51,6 +145,13 @@ export class AdminReportService {
     }
 
     this.db.prepare('UPDATE system_settings SET value = ? WHERE key = ?').run(String(num), key);
+    this.recordAuditLog({
+      adminId,
+      action: 'UPDATE_SETTING',
+      targetType: 'SETTING',
+      summary: `Cập nhật cấu hình ${key}: ${oldValue} → ${String(num)}`,
+      details: { key, oldValue, newValue: String(num) }
+    });
     return this.db.prepare('SELECT * FROM system_settings WHERE key = ?').get(key);
   }
 
@@ -75,7 +176,12 @@ export class AdminReportService {
     }));
   }
 
-  public reviewManagerAccount(managerId: number, decision: 'APPROVE' | 'REJECT', rejectReason = '') {
+  public reviewManagerAccount(
+    managerId: number,
+    decision: 'APPROVE' | 'REJECT',
+    rejectReason = '',
+    adminId?: number
+  ) {
     if (decision !== 'APPROVE' && decision !== 'REJECT') {
       throw new AppError('Quyết định duyệt không hợp lệ.', 400);
     }
@@ -100,11 +206,27 @@ export class AdminReportService {
           'Chúc mừng! Admin đã phê duyệt tài khoản Quản lý hoạt động của bạn.',
           'SUCCESS'
         );
+      this.recordAuditLog({
+        adminId,
+        action: 'REVIEW_MANAGER',
+        targetType: 'USER',
+        targetId: managerId,
+        summary: `Phê duyệt tài khoản Quản lý "${manager.full_name}" (${manager.email})`,
+        details: { decision: 'APPROVE', managerEmail: manager.email }
+      });
     } else {
       const reason = rejectReason.trim() || 'Thông tin xác minh chưa đầy đủ.';
       this.db
         .prepare("UPDATE users SET status = 'REJECTED', reject_reason = ? WHERE id = ?")
         .run(reason, managerId);
+      this.recordAuditLog({
+        adminId,
+        action: 'REVIEW_MANAGER',
+        targetType: 'USER',
+        targetId: managerId,
+        summary: `Từ chối tài khoản Quản lý "${manager.full_name}" (${manager.email})`,
+        details: { decision: 'REJECT', managerEmail: manager.email, rejectReason: reason }
+      });
     }
 
     return toSafeUser(
@@ -112,7 +234,7 @@ export class AdminReportService {
     );
   }
 
-  public toggleUserLock(userId: number, lock: boolean) {
+  public toggleUserLock(userId: number, lock: boolean, adminId?: number) {
     const user = this.db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as unknown as UserRecord | undefined;
     if (!user) {
       throw new AppError('Không tìm thấy tài khoản.', 404);
@@ -123,6 +245,14 @@ export class AdminReportService {
 
     const nextStatus = lock ? 'LOCKED' : 'ACTIVE';
     this.db.prepare('UPDATE users SET status = ? WHERE id = ?').run(nextStatus, userId);
+    this.recordAuditLog({
+      adminId,
+      action: 'TOGGLE_USER_LOCK',
+      targetType: 'USER',
+      targetId: userId,
+      summary: `${lock ? 'Khóa' : 'Mở khóa'} tài khoản ${user.role === 'STUDENT' ? 'Sinh viên' : 'Quản lý'} "${user.full_name}"`,
+      details: { lock, role: user.role, email: user.email, status: nextStatus }
+    });
     return toSafeUser(this.db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as unknown as UserRecord);
   }
 
@@ -251,7 +381,12 @@ export class AdminReportService {
     return this.db.prepare(sql).all(...params);
   }
 
-  public reviewActivityProposal(activityId: number, decision: 'APPROVE' | 'REJECT', rejectReason = '') {
+  public reviewActivityProposal(
+    activityId: number,
+    decision: 'APPROVE' | 'REJECT',
+    rejectReason = '',
+    adminId?: number
+  ) {
     if (decision !== 'APPROVE' && decision !== 'REJECT') {
       throw new AppError('Quyết định duyệt không hợp lệ.', 400);
     }
@@ -276,6 +411,14 @@ export class AdminReportService {
           `Hoạt động "${act.title}" đã được duyệt và hiển thị công khai cho sinh viên đăng ký.`,
           'SUCCESS'
         );
+      this.recordAuditLog({
+        adminId,
+        action: 'REVIEW_ACTIVITY',
+        targetType: 'ACTIVITY',
+        targetId: activityId,
+        summary: `Phê duyệt hoạt động "${act.title}"`,
+        details: { decision: 'APPROVE', title: act.title }
+      });
     } else {
       const reason = rejectReason.trim() || 'Thông tin hoạt động chưa phù hợp.';
       this.db
@@ -289,12 +432,25 @@ export class AdminReportService {
           `Hoạt động "${act.title}" chưa được duyệt. Lý do: ${reason}`,
           'ERROR'
         );
+      this.recordAuditLog({
+        adminId,
+        action: 'REVIEW_ACTIVITY',
+        targetType: 'ACTIVITY',
+        targetId: activityId,
+        summary: `Từ chối hoạt động "${act.title}"`,
+        details: { decision: 'REJECT', title: act.title, rejectReason: reason }
+      });
     }
 
     return this.db.prepare('SELECT * FROM activities WHERE id = ?').get(activityId);
   }
 
-  public reviewActivityCancelRequest(activityId: number, decision: 'APPROVE' | 'REJECT', note = '') {
+  public reviewActivityCancelRequest(
+    activityId: number,
+    decision: 'APPROVE' | 'REJECT',
+    note = '',
+    adminId?: number
+  ) {
     if (decision !== 'APPROVE' && decision !== 'REJECT') {
       throw new AppError('Quyết định duyệt không hợp lệ.', 400);
     }
@@ -378,6 +534,15 @@ export class AdminReportService {
         );
     }
 
+    this.recordAuditLog({
+      adminId,
+      action: 'REVIEW_ACTIVITY_CANCEL',
+      targetType: 'ACTIVITY',
+      targetId: activityId,
+      summary: `${decision === 'APPROVE' ? 'Duyệt hủy' : 'Từ chối hủy'} hoạt động "${act.title}"`,
+      details: { decision, title: act.title, note: note.trim() || null }
+    });
+
     return this.db.prepare('SELECT * FROM activities WHERE id = ?').get(activityId);
   }
 
@@ -449,7 +614,12 @@ export class AdminReportService {
     return this.db.prepare(sql).all(...params);
   }
 
-  public resolveReport(reportId: number, status: ReportStatus, adminResponse: string) {
+  public resolveReport(
+    reportId: number,
+    status: ReportStatus,
+    adminResponse: string,
+    adminId?: number
+  ) {
     const report = this.db
       .prepare('SELECT * FROM reports WHERE id = ?')
       .get(reportId) as Record<string, unknown> | undefined;
@@ -477,6 +647,15 @@ export class AdminReportService {
         `Báo cáo "${report.title}" chuyển trạng thái ${status}. Phản hồi: ${adminResponse.trim() || 'Đã tiếp nhận xử lý.'}`,
         status === 'RESOLVED' ? 'SUCCESS' : 'INFO'
       );
+
+    this.recordAuditLog({
+      adminId,
+      action: 'RESOLVE_REPORT',
+      targetType: 'REPORT',
+      targetId: reportId,
+      summary: `Cập nhật báo cáo "${report.title}" → ${status}`,
+      details: { status, adminResponse: adminResponse.trim() || null }
+    });
 
     return this.db.prepare('SELECT * FROM reports WHERE id = ?').get(reportId);
   }
@@ -522,7 +701,8 @@ export class AdminReportService {
 public sendBroadcastNotification(
     title: string,
     message: string,
-    targetRole: string
+    targetRole: string,
+    adminId?: number
   ) {
     const cleanTitle = typeof title === 'string' ? title.trim() : '';
     const cleanMessage = typeof message === 'string' ? message.trim() : '';
@@ -574,8 +754,17 @@ public sendBroadcastNotification(
         );
       }
       this.db.exec('COMMIT');
+      const broadcastId = Number(info.lastInsertRowid);
+      this.recordAuditLog({
+        adminId,
+        action: 'SEND_BROADCAST',
+        targetType: 'BROADCAST',
+        targetId: broadcastId,
+        summary: `Phát thông báo toàn trường "${cleanTitle}" (${targetRole} • ${recipients.length} người nhận)`,
+        details: { targetRole, sentCount: recipients.length, title: cleanTitle }
+      });
       return {
-        broadcastId: Number(info.lastInsertRowid),
+        broadcastId,
         sentCount: recipients.length
       };
     } catch (err) {
