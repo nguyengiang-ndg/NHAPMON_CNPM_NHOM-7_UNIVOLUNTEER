@@ -205,3 +205,12 @@ export interface DashboardStats {
   openReports: number;
   totalPointsAwarded: number;
 }
+
+export interface BroadcastRecord {
+  id: number;
+  title: string;
+  message: string;
+  target_role: 'ALL' | 'STUDENT' | 'MANAGER';
+  sent_count: number;
+  created_at: string;
+}

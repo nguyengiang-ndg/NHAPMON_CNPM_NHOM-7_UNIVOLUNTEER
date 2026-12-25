@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Check, Lock, MapPin, Phone, Unlock, X } from 'lucide-react';
 import { apiFetch } from '../../api/client';
 import { StatusBadge } from '../../components/StatusBadge';
+import { ReasonModal } from '../../components/ReasonModal';
 import { User } from '../../types';
 import { formatDateOnly } from '../../utils/format';
 
@@ -9,10 +10,18 @@ interface ManagerItem extends User {
   activity_count: number;
 }
 
+const MANAGER_REJECT_SUGGESTIONS = [
+  'Thông tin xác minh chưa đầy đủ.',
+  'Số điện thoại hoặc địa chỉ liên hệ chưa hợp lệ.',
+  'Chưa thuộc đơn vị/CLB được ủy quyền tổ chức hoạt động.'
+];
+
 export const AdminManagersPage: React.FC = () => {
   const [managers, setManagers] = useState<ManagerItem[]>([]);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
+  const [rejectTarget, setRejectTarget] = useState<ManagerItem | null>(null);
+  const [submittingReject, setSubmittingReject] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
@@ -35,13 +44,7 @@ export const AdminManagersPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter]);
 
-  const handleReview = async (id: number, decision: 'APPROVE' | 'REJECT') => {
-    let rejectReason = '';
-    if (decision === 'REJECT') {
-      const input = window.prompt('Nhập lý do từ chối tài khoản Quản lý:');
-      if (input === null) return;
-      rejectReason = input;
-    }
+  const submitReview = async (id: number, decision: 'APPROVE' | 'REJECT', rejectReason = '') => {
     setMsg('');
     setErr('');
     try {
@@ -53,6 +56,17 @@ export const AdminManagersPage: React.FC = () => {
       await loadManagers();
     } catch (e: any) {
       setErr(e.message);
+    }
+  };
+
+  const handleConfirmReject = async (reason: string) => {
+    if (!rejectTarget) return;
+    setSubmittingReject(true);
+    try {
+      await submitReview(rejectTarget.id, 'REJECT', reason);
+      setRejectTarget(null);
+    } finally {
+      setSubmittingReject(false);
     }
   };
 
@@ -151,14 +165,14 @@ export const AdminManagersPage: React.FC = () => {
                 {m.status === 'PENDING' && (
                   <>
                     <button
-                      onClick={() => handleReview(m.id, 'APPROVE')}
+                      onClick={() => submitReview(m.id, 'APPROVE')}
                       className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700"
                     >
                       <Check className="w-4 h-4" />
                       Duyệt tài khoản
                     </button>
                     <button
-                      onClick={() => handleReview(m.id, 'REJECT')}
+                      onClick={() => setRejectTarget(m)}
                       className="px-4 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold hover:bg-rose-100 inline-flex items-center gap-1"
                     >
                       <X className="w-4 h-4" />
@@ -189,6 +203,24 @@ export const AdminManagersPage: React.FC = () => {
           ))}
         </div>
       )}
+
+      <ReasonModal
+        isOpen={Boolean(rejectTarget)}
+        title="Từ chối tài khoản Quản lý"
+        description={
+          rejectTarget
+            ? `Từ chối đăng ký của ${rejectTarget.full_name} (${rejectTarget.email}).`
+            : undefined
+        }
+        label="Lý do từ chối"
+        placeholder="Nhập lý do từ chối tài khoản Quản lý (để trống sẽ dùng lý do mặc định)..."
+        confirmText="Xác nhận từ chối"
+        variant="danger"
+        suggestions={MANAGER_REJECT_SUGGESTIONS}
+        submitting={submittingReject}
+        onClose={() => setRejectTarget(null)}
+        onConfirm={handleConfirmReject}
+      />
     </div>
   );
 };

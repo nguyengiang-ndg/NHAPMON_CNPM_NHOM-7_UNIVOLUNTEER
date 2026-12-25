@@ -230,7 +230,17 @@ router.get(
     }
   });
 
-router.post(
+  router.get('/admin/broadcasts', authenticate, requireRole('ADMIN'), (req, res, next) => {
+    try {
+      const limit = req.query.limit ? Number(req.query.limit) : 20;
+      const broadcasts = arService.listBroadcastHistory(limit);
+      res.json({ broadcasts });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post(
     '/admin/broadcasts',
     authenticate,
     requireRole('ADMIN'),

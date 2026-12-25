@@ -1,33 +1,54 @@
 import React, { useEffect, useState } from 'react';
-import { Award, CheckCircle2, Flag, Settings, ShieldAlert, UserCheck, Users } from 'lucide-react';
+import {
+  Award,
+  CheckCircle2,
+  Clock,
+  Flag,
+  Megaphone,
+  Settings,
+  ShieldAlert,
+  UserCheck,
+  Users
+} from 'lucide-react';
 import { apiFetch } from '../../api/client';
-import { DashboardStats } from '../../types';
+import { BroadcastRecord, DashboardStats } from '../../types';
 import { PageKey } from '../../components/Navbar';
 import { SemesterManagerCard } from '../../components/SemesterManagerCard';
 import { BroadcastModal } from '../../components/BroadcastModal';
+import { formatDateTime } from '../../utils/format';
+
 interface Props {
   onNavigate: (page: PageKey) => void;
 }
 
+const TARGET_ROLE_LABELS: Record<BroadcastRecord['target_role'], { label: string; badgeClass: string }> = {
+  ALL: { label: 'Toàn trường', badgeClass: 'bg-blue-100 text-blue-800' },
+  STUDENT: { label: 'Sinh viên', badgeClass: 'bg-emerald-100 text-emerald-800' },
+  MANAGER: { label: 'Quản lý', badgeClass: 'bg-amber-100 text-amber-800' }
+};
+
 export const AdminDashboardPage: React.FC<Props> = ({ onNavigate }) => {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [settings, setSettings] = useState<Array<{ key: string; value: string; description: string }>>([]);
+  const [broadcasts, setBroadcasts] = useState<BroadcastRecord[]>([]);
   const [editValues, setEditValues] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState('');
   const [showBroadcast, setShowBroadcast] = useState(false);
-const [broadcastMsg, setBroadcastMsg] = useState('');
+  const [broadcastMsg, setBroadcastMsg] = useState('');
   const [err, setErr] = useState('');
 
   const loadData = async () => {
     try {
-      const [dashRes, setRes] = await Promise.all([
+      const [dashRes, setRes, bcRes] = await Promise.all([
         apiFetch<{ stats: DashboardStats }>('/admin/dashboard'),
         apiFetch<{ settings: Array<{ key: string; value: string; description: string }> }>(
           '/admin/settings'
-        )
+        ),
+        apiFetch<{ broadcasts: BroadcastRecord[] }>('/admin/broadcasts?limit=10')
       ]);
       setStats(dashRes.stats);
       setSettings(setRes.settings);
+      setBroadcasts(bcRes.broadcasts || []);
       const map: Record<string, string> = {};
       for (const s of setRes.settings) map[s.key] = s.value;
       setEditValues(map);
@@ -192,34 +213,91 @@ const [broadcastMsg, setBroadcastMsg] = useState('');
         </div>
       </div>
 
+      {/* Broadcast Announcements & History */}
+      <div className="bg-white rounded-3xl border border-blue-100 p-6 shadow-xs space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center shrink-0">
+              <Megaphone className="w-5 h-5 text-blue-600" />
+            </div>
+            <div>
+              <h2 className="text-lg font-extrabold text-[#1E3A8A]">
+                Thông báo toàn trường (Broadcast)
+              </h2>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Gửi thông báo hệ thống một lần tới toàn bộ sinh viên hoặc quản lý qua chuông thông báo.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowBroadcast(true)}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#1E3A8A] px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-800 transition-colors cursor-pointer"
+          >
+            <Megaphone className="w-4 h-4" />
+            Soạn thông báo mới
+          </button>
+        </div>
+
+        {broadcastMsg && (
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+            {broadcastMsg}
+          </div>
+        )}
+
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-blue-600" />
+              Lịch sử thông báo đã phát ({broadcasts.length})
+            </h3>
+          </div>
+
+          {broadcasts.length === 0 ? (
+            <div className="p-4 rounded-2xl bg-[#F4F7FB] border border-dashed border-slate-200 text-center text-xs text-slate-500">
+              Chưa có thông báo toàn trường nào được phát đi.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200/80 bg-[#F4F7FB]/50 max-h-72 overflow-y-auto">
+              {broadcasts.map((bc) => {
+                const roleMeta = TARGET_ROLE_LABELS[bc.target_role] || TARGET_ROLE_LABELS.ALL;
+                return (
+                  <div key={bc.id} className="p-3.5 hover:bg-white/80 transition-colors space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-sm text-slate-900">{bc.title}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${roleMeta.badgeClass}`}
+                        >
+                          {roleMeta.label}
+                        </span>
+                        <span className="font-mono-data text-[11px] text-slate-500">
+                          • {bc.sent_count} người nhận
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-slate-400">
+                        {formatDateTime(bc.created_at)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 whitespace-pre-line leading-relaxed">
+                      {bc.message}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <SemesterManagerCard />
+
       <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 flex items-center gap-3 text-sm text-blue-950">
         <Award className="w-5 h-5 text-blue-600 shrink-0" />
         <span>
           <strong>Ghi chú vận hành:</strong> Mọi thao tác duyệt Quản lý, duyệt/hủy Hoạt động và phản
           hồi Báo cáo đều tự động gửi thông báo tức thời tới tài khoản tương ứng.
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base font-bold text-slate-800">
-              Thông báo toàn trường (Broadcast)
-            </h3>
-            <p className="text-sm text-slate-500">
-              Gửi thông báo hệ thống một lần tới toàn bộ sinh viên hoặc quản lý qua chuông thông báo.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowBroadcast(true)}
-            className="rounded-xl bg-[#1E3A8A] px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
-          >
-            Soạn thông báo mới
-          </button>
-        </div>
-        {broadcastMsg && (
-          <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-            {broadcastMsg}
-          </div>
-        )}
+        </span>
       </div>
 
       <BroadcastModal
@@ -229,11 +307,9 @@ const [broadcastMsg, setBroadcastMsg] = useState('');
           setErr('');
           setMsg(text);
           setBroadcastMsg(text);
+          loadData();
         }}
       />
-        </span>
-      </div>
-      <SemesterManagerCard />
     </div>
   );
 };

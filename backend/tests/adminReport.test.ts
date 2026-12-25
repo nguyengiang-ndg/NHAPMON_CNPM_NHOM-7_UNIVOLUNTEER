@@ -190,4 +190,44 @@ it('sendBroadcastNotification(): Phát thông báo tới đúng nhóm đối tư
 expect(notifs.some((n) => n.title.includes('Bảo trì máy chủ'))).toBe(true);
 expect(notifs.some((n) => n.message === 'Hệ thống bảo trì lúc 0h')).toBe(true);
 });
+
+  it('listBroadcastHistory(): Trả về lịch sử thông báo toàn trường mới nhất trước kèm số lượng người nhận', () => {
+    // 1. Arrange
+    authService.registerStudent({
+      email: 'sv.bc.hist@gmail.com',
+      studentCode: '21T1020991',
+      fullName: 'Trần Minh Quân',
+      dob: '2004-03-12',
+      phone: '0912345671',
+      password: 'password123'
+    });
+    const mgr = authService.registerManager({
+      email: 'mgr.bc.hist@gmail.com',
+      fullName: 'Quản lý Broadcast',
+      dob: '1994-05-05',
+      phone: '0905111222',
+      address: 'Huế',
+      password: 'password123'
+    }).user;
+    adminService.reviewManagerAccount(mgr.id, 'APPROVE');
+
+    adminService.sendBroadcastNotification('Thông báo 1', 'Nội dung cho sinh viên', 'STUDENT');
+    adminService.sendBroadcastNotification('Thông báo 2', 'Nội dung toàn trường', 'ALL');
+
+    // 2. Act
+    const history = adminService.listBroadcastHistory(10) as Array<{
+      title: string;
+      target_role: string;
+      sent_count: number;
+    }>;
+
+    // 3. Assert
+    expect(history.length).toBe(2);
+    expect(history[0].title).toBe('Thông báo 2');
+    expect(history[0].target_role).toBe('ALL');
+    expect(history[0].sent_count).toBe(2);
+    expect(history[1].title).toBe('Thông báo 1');
+    expect(history[1].target_role).toBe('STUDENT');
+    expect(history[1].sent_count).toBe(1);
+  });
 });

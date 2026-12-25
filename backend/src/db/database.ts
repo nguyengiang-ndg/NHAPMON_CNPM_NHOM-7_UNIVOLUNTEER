@@ -238,13 +238,21 @@ CREATE TABLE IF NOT EXISTS semesters (
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE TABLE IF NOT EXISTS broadcast_notifications (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  title TEXT NOT NULL,
-  message TEXT NOT NULL,
-  target_role TEXT NOT NULL CHECK(target_role IN ('ALL', 'STUDENT', 'MANAGER')),
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-);
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      target_role TEXT NOT NULL CHECK(target_role IN ('ALL', 'STUDENT', 'MANAGER')),
+      sent_count INTEGER NOT NULL DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
   `);
+
+  const broadcastColumns = db
+    .prepare('PRAGMA table_info(broadcast_notifications)')
+    .all() as Array<{ name: string }>;
+  if (!broadcastColumns.some((col) => col.name === 'sent_count')) {
+    db.exec('ALTER TABLE broadcast_notifications ADD COLUMN sent_count INTEGER NOT NULL DEFAULT 0;');
+  }
 
   db.prepare(
     `INSERT OR IGNORE INTO system_settings (key, value, description) VALUES (?, ?, ?)`

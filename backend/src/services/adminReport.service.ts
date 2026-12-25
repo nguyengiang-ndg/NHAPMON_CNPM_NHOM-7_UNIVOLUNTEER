@@ -559,8 +559,8 @@ public sendBroadcastNotification(
             .all(targetRole) as Array<{ id: number }>);
 
     const insertBroadcast = this.db.prepare(`
-      INSERT INTO broadcast_notifications (title, message, target_role)
-      VALUES (?, ?, ?)
+      INSERT INTO broadcast_notifications (title, message, target_role, sent_count)
+      VALUES (?, ?, ?, ?)
     `);
 
     const insertNotif = this.db.prepare(`
@@ -570,7 +570,7 @@ public sendBroadcastNotification(
 
     this.db.exec('BEGIN');
     try {
-      const info = insertBroadcast.run(cleanTitle, cleanMessage, targetRole);
+      const info = insertBroadcast.run(cleanTitle, cleanMessage, targetRole, recipients.length);
       for (const u of recipients) {
         insertNotif.run(
           u.id,
@@ -587,5 +587,17 @@ public sendBroadcastNotification(
       this.db.exec('ROLLBACK');
       throw err;
     }
+  }
+
+  public listBroadcastHistory(limit = 20) {
+    const safeLimit = Math.min(Math.max(Math.trunc(Number(limit) || 20), 1), 100);
+    return this.db
+      .prepare(
+        `SELECT id, title, message, target_role, sent_count, created_at
+         FROM broadcast_notifications
+         ORDER BY id DESC
+         LIMIT ?`
+      )
+      .all(safeLimit);
   }
 }

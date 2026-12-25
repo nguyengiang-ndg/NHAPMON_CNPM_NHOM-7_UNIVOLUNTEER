@@ -2,13 +2,32 @@ import React, { useEffect, useState } from 'react';
 import { Calendar, Check, MapPin, Phone, Users, X } from 'lucide-react';
 import { apiFetch } from '../../api/client';
 import { StatusBadge } from '../../components/StatusBadge';
+import { ReasonModal } from '../../components/ReasonModal';
 import { Activity } from '../../types';
 import { formatDateTime } from '../../utils/format';
+
+type RejectModalState =
+  | { kind: 'PROPOSAL'; activity: Activity }
+  | { kind: 'CANCEL'; activity: Activity }
+  | null;
+
+const PROPOSAL_REJECT_SUGGESTIONS = [
+  'Thông tin mô tả hoặc địa điểm tổ chức chưa rõ ràng.',
+  'Mức điểm rèn luyện đề xuất chưa phù hợp với quy mô hoạt động.',
+  'Trùng lịch với sự kiện lớn của nhà trường.'
+];
+
+const CANCEL_REJECT_SUGGESTIONS = [
+  'Hoạt động đã có nhiều sinh viên đăng ký, đề nghị điều chỉnh phương án tổ chức.',
+  'Lý do xin hủy chưa đủ thuyết phục, vui lòng bổ sung minh chứng.'
+];
 
 export const AdminActivitiesPage: React.FC = () => {
   const [activities, setActivities] = useState<Activity[]>([]);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
+  const [modalState, setModalState] = useState<RejectModalState>(null);
+  const [submittingModal, setSubmittingModal] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
@@ -31,13 +50,11 @@ export const AdminActivitiesPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter]);
 
-  const handleReviewProposal = async (id: number, decision: 'APPROVE' | 'REJECT') => {
-    let rejectReason = '';
-    if (decision === 'REJECT') {
-      const input = window.prompt('Nhập lý do từ chối duyệt hoạt động:');
-      if (input === null) return;
-      rejectReason = input;
-    }
+  const submitReviewProposal = async (
+    id: number,
+    decision: 'APPROVE' | 'REJECT',
+    rejectReason = ''
+  ) => {
     setMsg('');
     setErr('');
     try {
@@ -52,13 +69,7 @@ export const AdminActivitiesPage: React.FC = () => {
     }
   };
 
-  const handleReviewCancel = async (id: number, decision: 'APPROVE' | 'REJECT') => {
-    let note = '';
-    if (decision === 'REJECT') {
-      const input = window.prompt('Nhập ghi chú từ chối hủy hoạt động:');
-      if (input === null) return;
-      note = input;
-    }
+  const submitReviewCancel = async (id: number, decision: 'APPROVE' | 'REJECT', note = '') => {
     setMsg('');
     setErr('');
     try {
@@ -70,6 +81,21 @@ export const AdminActivitiesPage: React.FC = () => {
       await loadActivities();
     } catch (e: any) {
       setErr(e.message);
+    }
+  };
+
+  const handleConfirmModal = async (reason: string) => {
+    if (!modalState) return;
+    setSubmittingModal(true);
+    try {
+      if (modalState.kind === 'PROPOSAL') {
+        await submitReviewProposal(modalState.activity.id, 'REJECT', reason);
+      } else {
+        await submitReviewCancel(modalState.activity.id, 'REJECT', reason);
+      }
+      setModalState(null);
+    } finally {
+      setSubmittingModal(false);
     }
   };
 
@@ -171,14 +197,14 @@ export const AdminActivitiesPage: React.FC = () => {
                   {act.status === 'PENDING_APPROVAL' && (
                     <>
                       <button
-                        onClick={() => handleReviewProposal(act.id, 'APPROVE')}
+                        onClick={() => submitReviewProposal(act.id, 'APPROVE')}
                         className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700"
                       >
                         <Check className="w-4 h-4" />
                         Duyệt hoạt động
                       </button>
                       <button
-                        onClick={() => handleReviewProposal(act.id, 'REJECT')}
+                        onClick={() => setModalState({ kind: 'PROPOSAL', activity: act })}
                         className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold hover:bg-rose-100"
                       >
                         <X className="w-4 h-4" />
@@ -189,13 +215,13 @@ export const AdminActivitiesPage: React.FC = () => {
                   {act.status === 'CANCEL_REQUESTED' && (
                     <>
                       <button
-                        onClick={() => handleReviewCancel(act.id, 'APPROVE')}
+                        onClick={() => submitReviewCancel(act.id, 'APPROVE')}
                         className="px-4 py-2 rounded-xl bg-orange-600 text-white text-xs font-bold hover:bg-orange-700"
                       >
                         Đồng ý hủy hoạt động (Báo SV)
                       </button>
                       <button
-                        onClick={() => handleReviewCancel(act.id, 'REJECT')}
+                        onClick={() => setModalState({ kind: 'CANCEL', activity: act })}
                         className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50"
                       >
                         Từ chối hủy (Giữ hoạt động)
@@ -208,6 +234,36 @@ export const AdminActivitiesPage: React.FC = () => {
           ))}
         </div>
       )}
+
+      <ReasonModal
+        isOpen={Boolean(modalState)}
+        title={
+          modalState?.kind === 'PROPOSAL'
+            ? 'Từ chối duyệt hoạt động'
+            : 'Từ chối yêu cầu hủy hoạt động'
+        }
+        description={
+          modalState
+            ? `Hoạt động: "${modalState.activity.title}" — Quản lý: ${modalState.activity.manager_name || ''}`
+            : undefined
+        }
+        label={modalState?.kind === 'PROPOSAL' ? 'Lý do từ chối' : 'Ghi chú gửi Quản lý'}
+        placeholder={
+          modalState?.kind === 'PROPOSAL'
+            ? 'Nhập lý do từ chối duyệt hoạt động...'
+            : 'Nhập ghi chú giải thích vì sao chưa chấp thuận hủy...'
+        }
+        confirmText={modalState?.kind === 'PROPOSAL' ? 'Xác nhận từ chối' : 'Giữ lại hoạt động'}
+        variant={modalState?.kind === 'PROPOSAL' ? 'danger' : 'warning'}
+        suggestions={
+          modalState?.kind === 'PROPOSAL'
+            ? PROPOSAL_REJECT_SUGGESTIONS
+            : CANCEL_REJECT_SUGGESTIONS
+        }
+        submitting={submittingModal}
+        onClose={() => setModalState(null)}
+        onConfirm={handleConfirmModal}
+      />
     </div>
   );
 };
