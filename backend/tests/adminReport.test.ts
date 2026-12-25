@@ -390,4 +390,83 @@ expect(notifs.some((n) => n.message === 'Hệ thống bảo trì lúc 0h')).toBe
       adminService.adjustStudentPoints(sv1.id, { points: 0, reason: 'Không hợp lệ' })
     ).toThrow(/khác 0/);
   });
+
+  it('bulkApproveManagers(), bulkApproveActivities(), getActivityDetailForAdmin(), forceCancelActivityByAdmin() & exportActivitiesSummaryCsv()', () => {
+    // 1. Arrange
+    const m1 = authService.registerManager({
+      email: 'mgr.bulk1@gmail.com',
+      fullName: 'Nguyễn Thanh Tùng',
+      dob: '1991-03-03',
+      phone: '0905777001',
+      address: 'Huế',
+      password: 'password123'
+    }).user;
+    const m2 = authService.registerManager({
+      email: 'mgr.bulk2@gmail.com',
+      fullName: 'Lê Minh Khôi',
+      dob: '1992-04-04',
+      phone: '0905777002',
+      address: 'Đà Nẵng',
+      password: 'password123'
+    }).user;
+
+    const sv = authService.registerStudent({
+      email: 'sv.ops@gmail.com',
+      studentCode: '21T1020801',
+      fullName: 'Đỗ Hải Đăng',
+      dob: '2004-11-11',
+      phone: '0912345801',
+      password: 'password123'
+    }).user;
+
+    // 2. Act: bulk approve managers
+    const mgrBulk = adminService.bulkApproveManagers([m1.id, m2.id]);
+    const foundMgr = adminService.listManagers('ACTIVE', 'thanh tung');
+
+    const start = new Date(Date.now() + 72 * 3600 * 1000).toISOString();
+    const end = new Date(Date.now() + 76 * 3600 * 1000).toISOString();
+    const a1 = activityService.createActivity(m1.id, {
+      title: 'Chiến dịch Mùa Hè Xanh',
+      description: 'Hoạt động tình nguyện cộng đồng',
+      coverImage: '/uploads/cover-green-sunday.svg',
+      location: 'Quảng Điền',
+      startTime: start,
+      endTime: end,
+      maxParticipants: 20,
+      trainingPoints: 10
+    });
+    const a2 = activityService.createActivity(m2.id, {
+      title: 'Đêm nhạc gây quỹ',
+      description: 'Gây quỹ học bổng',
+      coverImage: '/uploads/cover-flood-relief.svg',
+      location: 'Nhà văn hóa',
+      startTime: start,
+      endTime: end,
+      maxParticipants: 50,
+      trainingPoints: 6
+    });
+
+    const actBulk = adminService.bulkApproveActivities([a1.id, a2.id]);
+    const rpService = new RegistrationProofService(db);
+    rpService.registerActivity(sv.id, a1.id, 'Em xin tham gia');
+
+    const detail = adminService.getActivityDetailForAdmin(a1.id);
+    const csv = adminService.exportActivitiesSummaryCsv('APPROVED', 'mua he xanh');
+    const cancelled = adminService.forceCancelActivityByAdmin(
+      a1.id,
+      'Vi phạm quy định an toàn tổ chức'
+    ) as { status: string };
+    const svNotifs = adminService.getNotifications(sv.id) as Array<{ title: string }>;
+
+    // 3. Assert
+    expect(mgrBulk.approvedIds).toEqual([m1.id, m2.id]);
+    expect(foundMgr.length).toBe(1);
+    expect(actBulk.approvedIds).toEqual([a1.id, a2.id]);
+    expect(detail.registrations.length).toBe(1);
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+    expect(csv).toContain('Chiến dịch Mùa Hè Xanh');
+    expect(csv).not.toContain('Đêm nhạc gây quỹ');
+    expect(cancelled.status).toBe('CANCELLED');
+    expect(svNotifs.some((n) => n.title.includes('Nhà trường hủy bỏ'))).toBe(true);
+  });
 });
