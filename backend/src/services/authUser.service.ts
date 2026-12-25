@@ -1,3 +1,4 @@
+import { validateFullName, validatePhone, validateStudentCode } from '../utils/profileValidators';
 import crypto from 'node:crypto';
 import type { SqliteDatabase } from '../db/database';
 import { AppError, UserRecord } from '../types/models';
@@ -107,6 +108,9 @@ export class AuthUserService {
     if (!email || !isValidEmail(email)) {
       throw new AppError('Email không đúng định dạng hợp lệ.', 400);
     }
+    validateStudentCode(input.studentCode);
+    validateFullName(input.fullName);
+    validatePhone(input.phone);
     if (!studentCode) {
       throw new AppError('Mã sinh viên không được để trống.', 400);
     }
@@ -166,6 +170,8 @@ export class AuthUserService {
     if (!email || !isValidEmail(email)) {
       throw new AppError('Email không đúng định dạng hợp lệ.', 400);
     }
+    validateFullName(input.fullName);
+    validatePhone(input.phone);
     if (!fullName || !dob || !phone || !address) {
       throw new AppError('Vui lòng nhập đầy đủ họ tên, SĐT, ngày sinh và địa chỉ.', 400);
     }
