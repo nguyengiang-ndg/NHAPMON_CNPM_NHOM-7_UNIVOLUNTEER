@@ -276,4 +276,66 @@ expect(notifs.some((n) => n.message === 'Hệ thống bảo trì lúc 0h')).toBe
     expect(searchLogs.length).toBe(1);
     expect(searchLogs[0].action).toBe('TOGGLE_USER_LOCK');
   });
+
+  it('getAdminAnalytics(): Trả về phân bố trạng thái hoạt động, Top SV, Top HĐ và chỉ số vận hành chính xác', () => {
+    // 1. Arrange
+    const mgr = authService.registerManager({
+      email: 'mgr.analytics@gmail.com',
+      fullName: 'Quản lý Analytics',
+      dob: '1991-01-01',
+      phone: '0905888111',
+      address: 'Huế',
+      password: 'password123'
+    }).user;
+    adminService.reviewManagerAccount(mgr.id, 'APPROVE');
+
+    const sv = authService.registerStudent({
+      email: 'sv.analytics@gmail.com',
+      studentCode: '21T1020601',
+      fullName: 'Phạm Hoàng Sơn',
+      dob: '2004-07-07',
+      phone: '0912345611',
+      password: 'password123'
+    }).user;
+
+    const start = new Date(Date.now() + 72 * 3600 * 1000).toISOString();
+    const end = new Date(Date.now() + 76 * 3600 * 1000).toISOString();
+    const act1 = activityService.createActivity(mgr.id, {
+      title: 'Hiến máu tình nguyện',
+      description: 'Hiến máu nhân đạo tại trường',
+      coverImage: '/uploads/cover-blood-donation.svg',
+      location: 'Hội trường A',
+      startTime: start,
+      endTime: end,
+      maxParticipants: 10,
+      trainingPoints: 10
+    });
+    activityService.createActivity(mgr.id, {
+      title: 'Trồng cây xanh chờ duyệt',
+      description: 'Trồng cây tại khuôn viên',
+      coverImage: '/uploads/cover-plant-trees.svg',
+      location: 'Sân trường',
+      startTime: start,
+      endTime: end,
+      maxParticipants: 20,
+      trainingPoints: 5
+    });
+
+    adminService.reviewActivityProposal(act1.id, 'APPROVE');
+    const rpService = new RegistrationProofService(db);
+    const reg = rpService.registerActivity(sv.id, act1.id, 'Xin tham gia') as { id: number };
+    rpService.reviewRegistration(mgr.id, reg.id, 'APPROVE');
+
+    // 2. Act
+    const analytics = adminService.getAdminAnalytics();
+
+    // 3. Assert
+    expect(analytics.activityByStatus.APPROVED).toBe(1);
+    expect(analytics.activityByStatus.PENDING_APPROVAL).toBe(1);
+    expect(analytics.topActivities.length).toBe(1);
+    expect(analytics.topActivities[0].title).toBe('Hiến máu tình nguyện');
+    expect(analytics.topActivities[0].fill_rate).toBe(10);
+    expect(analytics.topStudents[0].student_code).toBe('21T1020601');
+    expect(analytics.operationalMetrics.totalApprovedRegistrations).toBe(1);
+  });
 });
