@@ -153,25 +153,52 @@ export function createAdminReportRouter(
   router.get('/admin/students', authenticate, requireRole('ADMIN'), (req, res, next) => {
     try {
       const search = req.query.search ? String(req.query.search) : '';
-      const students = arService.listStudentsForAdmin(search);
+      const status = req.query.status ? String(req.query.status) : undefined;
+      const semester = req.query.semester ? String(req.query.semester) : undefined;
+      const sortBy = req.query.sortBy ? String(req.query.sortBy) : undefined;
+      const students = arService.listStudentsForAdmin({ search, status, semester, sortBy });
       res.json({ students });
     } catch (err) {
       next(err);
     }
   });
-router.get(
+  router.get(
     '/admin/students/export-csv',
     authenticate,
     requireRole('ADMIN'),
-    (_req: AuthRequest, res, next) => {
+    (req: AuthRequest, res, next) => {
       try {
-        const csv = arService.exportStudentsSummaryCsv();
+        const search = req.query.search ? String(req.query.search) : '';
+        const status = req.query.status ? String(req.query.status) : undefined;
+        const semester = req.query.semester ? String(req.query.semester) : undefined;
+        const sortBy = req.query.sortBy ? String(req.query.sortBy) : undefined;
+        const csv = arService.exportStudentsSummaryCsv({ search, status, semester, sortBy });
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
         res.setHeader(
           'Content-Disposition',
           'attachment; filename="bao-cao-diem-sinh-vien.csv"'
         );
         res.send(csv);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+  router.post(
+    '/admin/students/:id/adjust-points',
+    authenticate,
+    requireRole('ADMIN'),
+    (req: AuthRequest, res, next) => {
+      try {
+        const result = arService.adjustStudentPoints(
+          Number(req.params.id),
+          req.body || {},
+          req.authUser!.userId
+        );
+        res.status(201).json({
+          message: 'Đã điều chỉnh điểm rèn luyện cho sinh viên thành công.',
+          ...result
+        });
       } catch (err) {
         next(err);
       }

@@ -563,8 +563,12 @@ export class AuthUserService {
   public getStudentPointsOverview(studentId: number, semester?: string) {
     const user = this.getUserById(studentId);
     const totalRow = this.db
-      .prepare('SELECT COALESCE(SUM(points), 0) AS total_points FROM point_histories WHERE student_id = ?')
-      .get(studentId) as { total_points: number };
+      .prepare(
+        `SELECT
+           (SELECT COALESCE(SUM(points), 0) FROM point_histories WHERE student_id = ?) +
+           (SELECT COALESCE(SUM(points), 0) FROM point_adjustments WHERE student_id = ?) AS total_points`
+      )
+      .get(studentId, studentId) as { total_points: number };
 
     let query = `
       SELECT
@@ -708,8 +712,12 @@ export class AuthUserService {
     }
 
     const totalRow = this.db
-      .prepare('SELECT COALESCE(SUM(points), 0) AS total_points FROM point_histories WHERE student_id = ?')
-      .get(studentId) as { total_points: number };
+      .prepare(
+        `SELECT
+           (SELECT COALESCE(SUM(points), 0) FROM point_histories WHERE student_id = ?) +
+           (SELECT COALESCE(SUM(points), 0) FROM point_adjustments WHERE student_id = ?) AS total_points`
+      )
+      .get(studentId, studentId) as { total_points: number };
 
     const activitiesInManagerScope = this.db
       .prepare(

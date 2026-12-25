@@ -1,7 +1,7 @@
 import type { SqliteDatabase } from '../db/database';
 import { AppError, ReportStatus, ReportTargetType, UserRecord } from '../types/models';
 import { toSafeUser } from './authUser.service';
-import { escapeCsvCell, removeDiacritics } from '../utils/helpers';
+import { escapeCsvCell, removeDiacritics, resolveSemester } from '../utils/helpers';
 
 export interface AuditLogInput {
   adminId?: number | null;
@@ -102,9 +102,13 @@ export class AdminReportService {
       pendingActivities: count("SELECT COUNT(*) AS cnt FROM activities WHERE status = 'PENDING_APPROVAL'"),
       cancelRequestedActivities: count("SELECT COUNT(*) AS cnt FROM activities WHERE status = 'CANCEL_REQUESTED'"),
       openReports: count("SELECT COUNT(*) AS cnt FROM reports WHERE status IN ('OPEN', 'IN_PROGRESS')"),
-      totalPointsAwarded: Number(
-        (this.db.prepare('SELECT COALESCE(SUM(points), 0) AS s FROM point_histories').get() as { s: number }).s || 0
-      )
+      totalPointsAwarded:
+        Number(
+          (this.db.prepare('SELECT COALESCE(SUM(points), 0) AS s FROM point_histories').get() as { s: number }).s || 0
+        ) +
+        Number(
+          (this.db.prepare('SELECT COALESCE(SUM(points), 0) AS s FROM point_adjustments').get() as { s: number }).s || 0
+        )
     };
   }
 
@@ -149,7 +153,10 @@ export class AdminReportService {
            u.id,
            u.full_name,
            u.student_code,
-           (SELECT COALESCE(SUM(ph.points), 0) FROM point_histories ph WHERE ph.student_id = u.id) AS total_points,
+           (
+             (SELECT COALESCE(SUM(ph.points), 0) FROM point_histories ph WHERE ph.student_id = u.id) +
+             (SELECT COALESCE(SUM(pa.points), 0) FROM point_adjustments pa WHERE pa.student_id = u.id)
+           ) AS total_points,
            (SELECT COUNT(*) FROM registrations r WHERE r.student_id = u.id AND r.status = 'APPROVED') AS approved_activities_count
          FROM users u
          WHERE u.role = 'STUDENT'
@@ -370,21 +377,49 @@ export class AdminReportService {
     return toSafeUser(this.db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as unknown as UserRecord);
   }
 
-  public listStudentsForAdmin(search = '') {
-    const rows = this.db
-      .prepare(
-        `SELECT
+  public listStudentsForAdmin(
+    searchOrOptions:
+      | string
+      | { search?: string; status?: string; semester?: string; sortBy?: string } = ''
+  ) {
+    const opts =
+      typeof searchOrOptions === 'string'
+        ? { search: searchOrOptions }
+        : searchOrOptions || {};
+
+    const semesterFilter = opts.semester && opts.semester !== 'ALL' ? opts.semester.trim() : '';
+    const statusFilter = opts.status && opts.status !== 'ALL' ? opts.status.trim() : '';
+
+    const sql = semesterFilter
+      ? `SELECT
           u.*,
-          (SELECT COALESCE(SUM(ph.points), 0) FROM point_histories ph WHERE ph.student_id = u.id) AS total_points,
+          (
+            (SELECT COALESCE(SUM(ph.points), 0) FROM point_histories ph WHERE ph.student_id = u.id AND ph.semester = ?) +
+            (SELECT COALESCE(SUM(pa.points), 0) FROM point_adjustments pa WHERE pa.student_id = u.id AND pa.semester = ?)
+          ) AS total_points,
           (SELECT COUNT(*) FROM registrations r WHERE r.student_id = u.id AND r.status = 'APPROVED') AS approved_activities_count
         FROM users u
         WHERE u.role = 'STUDENT'
         ORDER BY u.created_at DESC`
-      )
-      .all() as Array<Record<string, unknown>>;
+      : `SELECT
+          u.*,
+          (
+            (SELECT COALESCE(SUM(ph.points), 0) FROM point_histories ph WHERE ph.student_id = u.id) +
+            (SELECT COALESCE(SUM(pa.points), 0) FROM point_adjustments pa WHERE pa.student_id = u.id)
+          ) AS total_points,
+          (SELECT COUNT(*) FROM registrations r WHERE r.student_id = u.id AND r.status = 'APPROVED') AS approved_activities_count
+        FROM users u
+        WHERE u.role = 'STUDENT'
+        ORDER BY u.created_at DESC`;
 
-    const q = search.trim().toLowerCase();
-    return rows
+    const rows = (
+      semesterFilter
+        ? this.db.prepare(sql).all(semesterFilter, semesterFilter)
+        : this.db.prepare(sql).all()
+    ) as Array<Record<string, unknown>>;
+
+    const q = removeDiacritics((opts.search || '').trim().toLowerCase());
+    const mapped = rows
       .map((r) => {
         const safe = toSafeUser(r as unknown as UserRecord);
         return {
@@ -394,9 +429,112 @@ export class AdminReportService {
         };
       })
       .filter((s) => {
+        if (statusFilter && s.status !== statusFilter) return false;
         if (!q) return true;
-        return `${s.full_name} ${s.student_code} ${s.email} ${s.phone}`.toLowerCase().includes(q);
+        const haystack = removeDiacritics(
+          `${s.full_name} ${s.student_code || ''} ${s.email} ${s.phone}`.toLowerCase()
+        );
+        return haystack.includes(q);
       });
+
+    switch (opts.sortBy) {
+      case 'points_desc':
+        mapped.sort((a, b) => b.total_points - a.total_points || a.id - b.id);
+        break;
+      case 'points_asc':
+        mapped.sort((a, b) => a.total_points - b.total_points || a.id - b.id);
+        break;
+      case 'activities_desc':
+        mapped.sort((a, b) => b.approved_activities_count - a.approved_activities_count || b.total_points - a.total_points);
+        break;
+      case 'name_asc':
+        mapped.sort((a, b) => a.full_name.localeCompare(b.full_name, 'vi'));
+        break;
+      default:
+        break;
+    }
+
+    return mapped;
+  }
+
+  public adjustStudentPoints(
+    studentId: number,
+    input: { points: number; semester?: string; reason: string },
+    adminId?: number
+  ) {
+    const user = this.db
+      .prepare("SELECT * FROM users WHERE id = ? AND role = 'STUDENT'")
+      .get(studentId) as unknown as UserRecord | undefined;
+
+    if (!user) {
+      throw new AppError('Không tìm thấy tài khoản sinh viên.', 404);
+    }
+
+    const points = Number(input.points);
+    if (!Number.isInteger(points) || points === 0 || points < -50 || points > 50) {
+      throw new AppError('Số điểm điều chỉnh phải là số nguyên khác 0 trong khoảng -50 đến +50.', 400);
+    }
+
+    const reason = (input.reason || '').trim();
+    if (reason.length < 3) {
+      throw new AppError('Vui lòng nhập lý do điều chỉnh điểm rõ ràng (tối thiểu 3 ký tự).', 400);
+    }
+
+    let semester = (input.semester || '').trim();
+    if (!semester) {
+      const activeSem = this.db
+        .prepare('SELECT code FROM semesters WHERE is_active = 1 LIMIT 1')
+        .get() as { code: string } | undefined;
+      semester = activeSem?.code || resolveSemester(new Date().toISOString());
+    }
+
+    const res = this.db
+      .prepare(
+        `INSERT INTO point_adjustments (student_id, admin_id, points, semester, reason)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      .run(studentId, adminId ?? null, points, semester, reason);
+
+    const signLabel = points > 0 ? `+${points}` : String(points);
+    this.db
+      .prepare('INSERT INTO notifications (user_id, title, message, type) VALUES (?, ?, ?, ?)')
+      .run(
+        studentId,
+        `Admin đã điều chỉnh điểm rèn luyện (${signLabel} đ)`,
+        `Học kỳ ${semester}: ${signLabel} điểm. Lý do: ${reason}`,
+        points > 0 ? 'SUCCESS' : 'WARNING'
+      );
+
+    this.recordAuditLog({
+      adminId,
+      action: 'ADJUST_STUDENT_POINTS',
+      targetType: 'USER',
+      targetId: studentId,
+      summary: `Điều chỉnh ${signLabel} điểm RL cho SV "${user.full_name}" (${user.student_code || ''})`,
+      details: { points, semester, reason, studentCode: user.student_code }
+    });
+
+    const adjustment = this.db
+      .prepare('SELECT * FROM point_adjustments WHERE id = ?')
+      .get(Number(res.lastInsertRowid));
+
+    const totalPoints =
+      Number(
+        (
+          this.db
+            .prepare('SELECT COALESCE(SUM(points), 0) AS s FROM point_histories WHERE student_id = ?')
+            .get(studentId) as { s: number }
+        ).s || 0
+      ) +
+      Number(
+        (
+          this.db
+            .prepare('SELECT COALESCE(SUM(points), 0) AS s FROM point_adjustments WHERE student_id = ?')
+            .get(studentId) as { s: number }
+        ).s || 0
+      );
+
+    return { adjustment, totalPoints };
   }
 
   /**
@@ -414,8 +552,22 @@ export class AdminReportService {
     }
 
     const totalRow = this.db
-      .prepare('SELECT COALESCE(SUM(points), 0) AS total_points FROM point_histories WHERE student_id = ?')
-      .get(studentId) as { total_points: number };
+      .prepare(
+        `SELECT
+           (SELECT COALESCE(SUM(points), 0) FROM point_histories WHERE student_id = ?) +
+           (SELECT COALESCE(SUM(points), 0) FROM point_adjustments WHERE student_id = ?) AS total_points`
+      )
+      .get(studentId, studentId) as { total_points: number };
+
+    const pointAdjustments = this.db
+      .prepare(
+        `SELECT pa.*, u.full_name AS admin_name
+         FROM point_adjustments pa
+         LEFT JOIN users u ON u.id = pa.admin_id
+         WHERE pa.student_id = ?
+         ORDER BY pa.id DESC`
+      )
+      .all(studentId);
 
     const pointHistory = this.db
       .prepare(
@@ -468,6 +620,7 @@ export class AdminReportService {
         total_points: Number(totalRow.total_points || 0)
       },
       pointHistory,
+      pointAdjustments,
       registrations,
       reports
     };
@@ -783,10 +936,13 @@ export class AdminReportService {
   public markAllNotificationsRead(userId: number) {
     this.db.prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ?').run(userId);
   }
-  public exportStudentsSummaryCsv(): string {
-    const students = this.listStudentsForAdmin('').sort(
-      (a, b) => b.total_points - a.total_points
-    );
+  public exportStudentsSummaryCsv(
+    options: { search?: string; status?: string; semester?: string; sortBy?: string } = {}
+  ): string {
+    const students = this.listStudentsForAdmin({
+      ...options,
+      sortBy: options.sortBy || 'points_desc'
+    });
 
     const header = [
       'MSSV',
