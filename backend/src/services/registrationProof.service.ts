@@ -64,8 +64,54 @@ export function evaluateCancelCutoffCountdown(
     isNearLock: hoursUntilLock <= 24,
   };
 }
+ export const CHECKIN_NOT_STARTED = 'CHECKIN_NOT_STARTED' as const;
+
+/**
+ * [UP-31] Lỗi nghiệp vụ khi cố điểm danh trước thời điểm hoạt động bắt đầu (now < start_time).
+ */
+export class CheckInNotStartedError extends AppError {
+  public readonly code = CHECKIN_NOT_STARTED;
+
+  constructor(
+    message = 'Hoạt động chưa bắt đầu. Chỉ được phép điểm danh từ thời điểm bắt đầu hoạt động trở đi.'
+  ) {
+    super(message, 400);
+    this.name = 'CheckInNotStartedError';
+  }
+}
+
+/**
+ * [UP-31] Pure helper kiểm tra thời điểm điểm danh so với start_time của hoạt động:
+ * - Trước start_time (now < start_time): từ chối với mã CHECKIN_NOT_STARTED (HTTP 400).
+ * - Trong và sau thời gian hoạt động (now >= start_time): hợp lệ (giữ nguyên hành vi cũ).
+ */
+export function evaluateAttendanceStartTime(
+  activityStartTime: string | Date,
+  now: Date = new Date()
+): { ok: true } | { ok: false; code: typeof CHECKIN_NOT_STARTED; statusCode: 400; message: string } {
+  const startMs = new Date(activityStartTime).getTime();
+  if (Number.isNaN(startMs)) {
+    return {
+      ok: false,
+      code: CHECKIN_NOT_STARTED,
+      statusCode: 400,
+      message: 'Thời gian bắt đầu hoạt động không hợp lệ.',
+    };
+  }
+  if (now.getTime() < startMs) {
+    return {
+      ok: false,
+      code: CHECKIN_NOT_STARTED,
+      statusCode: 400,
+      message:
+        'Hoạt động chưa bắt đầu. Chỉ được phép điểm danh từ thời điểm bắt đầu hoạt động trở đi.',
+    };
+  }
+  return { ok: true };
+}
 
 export class RegistrationProofService {
+ 
   constructor(private readonly db: SqliteDatabase) {}
 
   private notifyManagerNewRegistration(activity: ActivityRecord, studentId: number): void {
@@ -1505,12 +1551,24 @@ export class RegistrationProofService {
       throw new AppError('Mã PIN điểm danh không chính xác hoặc đã hết hiệu lực.', 400);
     }
 
+    // [UP-31] Chặn điểm danh khi hoạt động chưa bắt đầu (now < start_time)
+    const activityStartRow = this.db
+      .prepare(`SELECT start_time FROM activities WHERE id = ?`)
+      .get(activityId) as { start_time: string } | undefined;
+    if (activityStartRow) {
+      const startCheck = evaluateAttendanceStartTime(activityStartRow.start_time);
+      if (!startCheck.ok) {
+        throw new CheckInNotStartedError(startCheck.message);
+      }
+    }
+
     const safeMethod: 'PIN' | 'QR' = method === 'QR' ? 'QR' : 'PIN';
     const checkedInAt = now.toISOString();
     const res = this.db
       .prepare(
         `INSERT INTO attendance_records (activity_id, registration_id, student_id, session_id, method, checked_in_at, checked_in_by)
          VALUES (?, ?, ?, ?, ?, ?, ?)`
+         
       )
       .run(activityId, reg.id, studentId, session.id, safeMethod, checkedInAt, studentId);
 
@@ -1576,6 +1634,8 @@ export class RegistrationProofService {
       )
       .run(reg.activity_id, registrationId, reg.student_id, now.toISOString(), managerId);
 
+    
+    
     this.db
       .prepare('INSERT INTO notifications (user_id, title, message, type) VALUES (?, ?, ?, ?)')
       .run(

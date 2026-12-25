@@ -2,6 +2,11 @@ import { Router } from 'express';
 import type { SqliteDatabase } from '../db/database';
 import { RegistrationProofService } from '../services/registrationProof.service';
 import { AuthRequest, requireRole } from '../middlewares/auth.middleware';
+import {
+  CHECKIN_NOT_STARTED,
+  CheckInNotStartedError,
+  // ... giữ nguyên các import cũ đang có
+} from '../services/registrationProof.service';
 
 export function createRegistrationProofRouter(
   db: SqliteDatabase,
@@ -109,6 +114,7 @@ export function createRegistrationProofRouter(
         const requireCheckInForProof = rpService.isCheckInRequiredForProof();
         res.json({ activities, proofWindowHours, requireCheckInForProof });
       } catch (err) {
+
         next(err);
       }
     }
@@ -127,6 +133,19 @@ export function createRegistrationProofRouter(
         const result = rpService.studentCheckIn(req.authUser!.userId, activityId, pin, method);
         res.status(201).json(result);
       } catch (err) {
+         // [UP-31] Trả HTTP 400 kèm mã lỗi CHECKIN_NOT_STARTED và thông báo tiếng Việt khi điểm danh sớm
+        if (
+          err instanceof CheckInNotStartedError ||
+          (err as { code?: string })?.code === CHECKIN_NOT_STARTED
+        ) {
+          res.status(400).json({
+            code: CHECKIN_NOT_STARTED,
+            message: (err as Error).message,
+            error: (err as Error).message,
+          });
+          return;
+        }
+
         next(err);
       }
     }

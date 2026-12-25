@@ -391,6 +391,18 @@ export const StudentSchedulePage: React.FC = () => {
                           </div>
                         ) : new Date(item.end_time).getTime() > Date.now() ? (
                           <button
+                          // [UP-31] Vô hiệu hóa nút điểm danh khi hoạt động chưa bắt đầu (now < start_time)
+          disabled={new Date(item.start_time).getTime() > Date.now()}
+          title={
+            new Date(item.start_time).getTime() > Date.now()
+              ? 'Hoạt động chưa bắt đầu — chỉ được phép điểm danh từ thời điểm bắt đầu trở đi'
+              : undefined
+          }
+          style={
+            new Date(item.start_time).getTime() > Date.now()
+              ? { opacity: 0.5, cursor: 'not-allowed' }
+              : undefined
+          }
                             onClick={() => {
                               setCheckInTarget({
                                 activityId: item.activity_id,
