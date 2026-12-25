@@ -1,12 +1,8 @@
 import { Router } from 'express';
 import type { SqliteDatabase } from '../db/database';
+import { CHECKIN_NOT_STARTED, CheckInNotStartedError } from '../services/registrationProof.core';
 import { RegistrationProofService } from '../services/registrationProof.service';
 import { AuthRequest, requireRole } from '../middlewares/auth.middleware';
-import {
-  CHECKIN_NOT_STARTED,
-  CheckInNotStartedError,
-  // ... giữ nguyên các import cũ đang có
-} from '../services/registrationProof.service';
 
 export function createRegistrationProofRouter(
   db: SqliteDatabase,
