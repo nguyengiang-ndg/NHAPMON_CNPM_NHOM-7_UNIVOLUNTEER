@@ -469,4 +469,69 @@ expect(notifs.some((n) => n.message === 'Hệ thống bảo trì lúc 0h')).toBe
     expect(cancelled.status).toBe('CANCELLED');
     expect(svNotifs.some((n) => n.title.includes('Nhà trường hủy bỏ'))).toBe(true);
   });
+
+  it('listReportsForAdmin() & getReportsSummary(): lọc theo targetType, tìm không dấu, giải mã target_label và thống kê trạng thái', () => {
+    // 1. Arrange
+    const mgr = authService.registerManager({
+      email: 'mgr.rp.adv@gmail.com',
+      fullName: 'Quản lý Báo cáo',
+      dob: '1990-10-10',
+      phone: '0905666111',
+      address: 'Huế',
+      password: 'password123'
+    }).user;
+    adminService.reviewManagerAccount(mgr.id, 'APPROVE');
+
+    const sv = authService.registerStudent({
+      email: 'sv.rp.adv@gmail.com',
+      studentCode: '21T1020901',
+      fullName: 'Bùi Thị Thu Thảo',
+      dob: '2004-04-20',
+      phone: '0912345901',
+      password: 'password123'
+    }).user;
+
+    const start = new Date(Date.now() + 72 * 3600 * 1000).toISOString();
+    const end = new Date(Date.now() + 76 * 3600 * 1000).toISOString();
+    const act = activityService.createActivity(mgr.id, {
+      title: 'Tiếp sức mùa thi 2026',
+      description: 'Hỗ trợ thí sinh',
+      coverImage: '/uploads/cover-exam-support.svg',
+      location: 'Điểm thi Quốc Học',
+      startTime: start,
+      endTime: end,
+      maxParticipants: 40,
+      trainingPoints: 8
+    });
+
+    const r1 = adminService.createReport(sv.id, 'STUDENT', {
+      targetType: 'ACTIVITY',
+      targetId: act.id,
+      title: 'Khiếu nại giờ điểm danh',
+      content: 'Giờ mở mã PIN bị trễ 15 phút.'
+    }) as { id: number };
+    adminService.createReport(mgr.id, 'MANAGER', {
+      targetType: 'USER',
+      targetId: sv.id,
+      title: 'Báo cáo hành vi vi phạm',
+      content: 'Sinh viên vắng mặt không lý do.'
+    });
+    adminService.resolveReport(r1.id, 'RESOLVED', 'Đã đối chiếu và xử lý xong.');
+
+    // 2. Act
+    const activityReports = adminService.listReportsForAdmin('ALL', 'ALL', 'ACTIVITY', 'diem danh') as Array<{
+      target_label: string | null;
+    }>;
+    const userReports = adminService.listReportsForAdmin('ALL', 'ALL', 'USER') as Array<{
+      target_label: string | null;
+    }>;
+    const summary = adminService.getReportsSummary();
+
+    // 3. Assert
+    expect(activityReports.length).toBe(1);
+    expect(activityReports[0].target_label).toContain('Tiếp sức mùa thi 2026');
+    expect(userReports.length).toBe(1);
+    expect(userReports[0].target_label).toContain('Bùi Thị Thu Thảo');
+    expect(summary).toEqual({ total: 2, open: 1, inProgress: 0, resolved: 1 });
+  });
 });
