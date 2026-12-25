@@ -183,6 +183,7 @@ export interface ReportItem {
   sender_role: 'STUDENT' | 'MANAGER';
   target_type: 'ACTIVITY' | 'USER' | 'PROOF' | 'OTHER';
   target_id: number | null;
+  target_label?: string | null;
   title: string;
   content: string;
   status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
@@ -193,6 +194,13 @@ export interface ReportItem {
   reporter_email?: string;
   reporter_phone?: string;
   reporter_student_code?: string | null;
+}
+
+export interface ReportSummary {
+  total: number;
+  open: number;
+  inProgress: number;
+  resolved: number;
 }
 
 export interface DashboardStats {
