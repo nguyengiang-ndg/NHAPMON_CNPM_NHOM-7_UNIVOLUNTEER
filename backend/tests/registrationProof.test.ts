@@ -5,6 +5,11 @@ import { ActivityService } from '../src/services/activity.service';
 import { AdminReportService } from '../src/services/adminReport.service';
 import { RegistrationProofService } from '../src/services/registrationProof.service';
 import { evaluateProofDeadlineAlert, evaluateCancelCutoffCountdown } from '../src/services/registrationProof.service';
+import {
+  CHECKIN_NOT_STARTED,
+  CheckInNotStartedError,
+  evaluateAttendanceStartTime,
+} from '../src/services/registrationProof.service';
 
 describe('RegistrationProofService - Thành viên 3', () => {
   let db: SqliteDatabase;
@@ -916,6 +921,52 @@ describe('RegistrationProofService - Thành viên 3', () => {
     expect(afterLock.isLocked).toBe(true);
     expect(afterLock.hoursUntilLock).toBe(0);
   });
-});
+ describe('[UP-31] Check-in Start Time Guard — 3 Cases (Before / During / After) (AAA)', () => {
+  const activityStart = new Date('2026-12-25T08:00:00.000Z');
+  const activityEnd = new Date('2026-12-25T11:00:00.000Z');
 
+  it('Case 1 (Trước giờ): rejects check-in before start_time with CHECKIN_NOT_STARTED and HTTP 400', () => {
+    // Arrange: Trước giờ bắt đầu 15 phút
+    const beforeStart = new Date('2026-12-25T07:45:00.000Z');
+
+    // Act
+    const result = evaluateAttendanceStartTime(activityStart, beforeStart);
+    const err = new CheckInNotStartedError();
+
+    // Assert
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe(CHECKIN_NOT_STARTED);
+      expect(result.statusCode).toBe(400);
+      expect(result.message).toContain('chưa bắt đầu');
+    }
+    expect(err.code).toBe(CHECKIN_NOT_STARTED);
+    expect(err.statusCode).toBe(400);
+  });
+
+  it('Case 2 (Trong giờ): allows check-in while activity is in progress (start_time <= now <= end_time)', () => {
+    // Arrange: Đúng giờ bắt đầu và đang trong giờ diễn ra (09:30 nằm giữa 08:00 và 11:00)
+    const duringActivity = new Date('2026-12-25T09:30:00.000Z');
+
+    // Act
+    const resultAtExactStart = evaluateAttendanceStartTime(activityStart, activityStart);
+    const resultDuring = evaluateAttendanceStartTime(activityStart, duringActivity);
+
+    // Assert
+    expect(resultAtExactStart).toEqual({ ok: true });
+    expect(resultDuring).toEqual({ ok: true });
+  });
+
+  it('Case 3 (Sau giờ): still allows check-in after activity end_time (preserves existing behavior)', () => {
+    // Arrange: Sau khi hoạt động kết thúc 30 phút (11:30 > 11:00)
+    const afterEnd = new Date(activityEnd.getTime() + 30 * 60 * 1000);
+
+    // Act
+    const result = evaluateAttendanceStartTime(activityStart, afterEnd);
+
+    // Assert
+    expect(result).toEqual({ ok: true });
+  });
+});
+});
 
