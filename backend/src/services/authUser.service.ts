@@ -269,13 +269,41 @@ export class AuthUserService {
 
   public updateProfile(
     userId: number,
-    updates: { fullName?: string; phone?: string; dob?: string; address?: string; avatarUrl?: string }
+    updates: {
+      fullName?: string;
+      phone?: string;
+      dob?: string;
+      address?: string;
+      avatarUrl?: string;
+      studentCode?: string;
+    }
   ): SafeUserDto {
     const user = this.db
       .prepare('SELECT * FROM users WHERE id = ?')
       .get(userId) as unknown as UserRecord | undefined;
     if (!user) {
       throw new AppError('Không tìm thấy tài khoản.', 404);
+    }
+
+    const nextFullName =
+      updates.fullName !== undefined ? validateFullName(updates.fullName) : user.full_name;
+    const nextPhone =
+      updates.phone !== undefined ? validatePhone(updates.phone) : user.phone;
+    const nextStudentCode =
+      updates.studentCode !== undefined
+        ? validateStudentCode(updates.studentCode)
+        : user.student_code;
+
+    if (updates.studentCode !== undefined && nextStudentCode !== user.student_code) {
+      const existingCode = this.db
+        .prepare('SELECT id FROM users WHERE UPPER(student_code) = UPPER(?) AND id != ?')
+        .get(nextStudentCode, userId);
+      if (existingCode) {
+        throw new AppError(
+          'Mã sinh viên này đã tồn tại trong hệ thống. Không được phép trùng mã sinh viên.',
+          409
+        );
+      }
     }
 
     this.db
@@ -285,15 +313,17 @@ export class AuthUserService {
           phone = ?,
           dob = ?,
           address = ?,
-          avatar_url = ?
-         WHERE id = ?`
+          avatar_url = ?,
+          student_code = ?
+        WHERE id = ?`
       )
       .run(
-        updates.fullName?.trim() || user.full_name,
-        updates.phone?.trim() || user.phone,
+        nextFullName,
+        nextPhone,
         updates.dob?.trim() ?? user.dob,
         updates.address?.trim() ?? user.address,
         updates.avatarUrl !== undefined ? updates.avatarUrl : user.avatar_url,
+        nextStudentCode,
         userId
       );
 

@@ -446,7 +446,7 @@ describe('AuthUserService - Thành viên 1 (Scrum Master)', () => {
           authService.registerStudent({
             email: `phone.${Math.random()}@gmail.com`,
             studentCode: '21T1028002',
-            fullName: 'Nguy?n V?n H?p L?',
+            fullName: 'Nguyễn Văn Hợp Lệ',
             dob: '2004-05-05',
             phone: badPhone,
             password: 'password123',
@@ -464,7 +464,7 @@ describe('AuthUserService - Thành viên 1 (Scrum Master)', () => {
           authService.registerStudent({
             email: `code.${Math.random()}@gmail.com`,
             studentCode: badCode,
-            fullName: 'Nguy?n V?n H?p L?',
+            fullName: 'Nguyễn Văn Hợp Lệ',
             dob: '2004-05-05',
             phone: '0912345678',
             password: 'password123',
@@ -484,7 +484,7 @@ describe('AuthUserService - Thành viên 1 (Scrum Master)', () => {
           fullName: '=HYPERLINK("https://bad.site")',
           dob: '1995-01-01',
           phone: '0912345678',
-          address: 'Hu?',
+          address: 'Huế',
           password: 'password123',
         });
       } catch (err) {
@@ -496,10 +496,10 @@ describe('AuthUserService - Thành viên 1 (Scrum Master)', () => {
       try {
         authService.registerManager({
           email: 'mgr.badphone@gmail.com',
-          fullName: 'Nguy?n Qu?n L? H?p L?',
+          fullName: 'Nguyễn Quản Lý Hợp Lệ',
           dob: '1995-01-01',
           phone: '091234',
-          address: 'Hu?',
+          address: 'Huế',
           password: 'password123',
         });
       } catch (err) {
@@ -512,7 +512,7 @@ describe('AuthUserService - Thành viên 1 (Scrum Master)', () => {
       const { user } = authService.registerStudent({
         email: 'update.bad@gmail.com',
         studentCode: '21T1028010',
-        fullName: 'Tr?n Th? Ban ??u',
+        fullName: 'Trần Thị Ban Đầu',
         dob: '2004-06-06',
         phone: '0912345678',
         password: 'password123',
@@ -543,25 +543,25 @@ describe('AuthUserService - Thành viên 1 (Scrum Master)', () => {
       expect(codeErr?.statusCode).toBe(400);
     });
 
-    it('accepts valid fullName, 10-digit phone and 6?20 alphanumeric studentCode on register and updateProfile', () => {
+    it('accepts valid fullName, 10-digit phone and 6-20 alphanumeric studentCode on register and updateProfile', () => {
       const { user } = authService.registerStudent({
         email: 'valid.up51@gmail.com',
         studentCode: '25S1020011',
-        fullName: 'Nguy?n Ng?c ?nh',
+        fullName: 'Nguyễn Ngọc Ánh',
         dob: '2005-10-13',
         phone: '0912345678',
         password: 'password123',
       });
-      expect(user.full_name).toBe('Nguy?n Ng?c ?nh');
+      expect(user.full_name).toBe('Nguyễn Ngọc Ánh');
       expect(user.phone).toBe('0912345678');
       expect(user.student_code).toBe('25S1020011');
 
       const updated = authService.updateProfile(user.id, {
-        fullName: 'Nguy?n Ng?c ?nh Hu?',
+        fullName: 'Nguyễn Ngọc Ánh Huế',
         phone: '0987654321',
         studentCode: '25S1020099',
       });
-      expect(updated.full_name).toBe('Nguy?n Ng?c ?nh Hu?');
+      expect(updated.full_name).toBe('Nguyễn Ngọc Ánh Huế');
       expect(updated.phone).toBe('0987654321');
       expect(updated.student_code).toBe('25S1020099');
     });
