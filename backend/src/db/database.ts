@@ -320,6 +320,18 @@ CREATE TABLE IF NOT EXISTS semesters (
       created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
       FOREIGN KEY (admin_id) REFERENCES users(id)
     );
+
+    CREATE TABLE IF NOT EXISTS point_adjustments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      student_id INTEGER NOT NULL,
+      admin_id INTEGER,
+      points INTEGER NOT NULL,
+      semester TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
+      FOREIGN KEY (student_id) REFERENCES users(id),
+      FOREIGN KEY (admin_id) REFERENCES users(id)
+    );
   `);
 
   const broadcastColumns = db
@@ -387,6 +399,7 @@ const UTC7_TIMESTAMP_COLUMNS: Array<[string, string]> = [
   ['semesters', 'created_at'],
   ['broadcast_notifications', 'created_at'],
   ['admin_audit_logs', 'created_at'],
+  ['point_adjustments', 'created_at'],
 ];
 
 function migrateTimestampsToUtc7(db: SqliteDatabase): void {
