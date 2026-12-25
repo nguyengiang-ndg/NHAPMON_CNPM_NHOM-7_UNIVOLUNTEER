@@ -1,20 +1,24 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Activity as ActivityIcon,
   Award,
+  BarChart3,
   CheckCircle2,
   Clock,
   Flag,
   Megaphone,
   Settings,
   ShieldAlert,
+  Trophy,
   UserCheck,
   Users
 } from 'lucide-react';
 import { apiFetch } from '../../api/client';
-import { BroadcastRecord, DashboardStats } from '../../types';
+import { AdminAnalytics, BroadcastRecord, DashboardStats } from '../../types';
 import { PageKey } from '../../components/Navbar';
 import { SemesterManagerCard } from '../../components/SemesterManagerCard';
 import { BroadcastModal } from '../../components/BroadcastModal';
+import { useAuth } from '../../contexts/AuthContext';
 import { formatDateTime } from '../../utils/format';
 
 interface Props {
@@ -27,8 +31,18 @@ const TARGET_ROLE_LABELS: Record<BroadcastRecord['target_role'], { label: string
   MANAGER: { label: 'Quản lý', badgeClass: 'bg-amber-100 text-amber-800' }
 };
 
+const ACTIVITY_STATUS_META: Array<{ key: string; label: string; barClass: string }> = [
+  { key: 'APPROVED', label: 'Đang công khai', barClass: 'bg-emerald-500' },
+  { key: 'PENDING_APPROVAL', label: 'Chờ Admin duyệt', barClass: 'bg-blue-500' },
+  { key: 'CANCEL_REQUESTED', label: 'Chờ duyệt hủy', barClass: 'bg-amber-500' },
+  { key: 'CANCELLED', label: 'Đã hủy', barClass: 'bg-slate-400' },
+  { key: 'REJECTED', label: 'Đã từ chối', barClass: 'bg-rose-500' }
+];
+
 export const AdminDashboardPage: React.FC<Props> = ({ onNavigate }) => {
+  const { refreshAdminBadges } = useAuth();
   const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null);
   const [settings, setSettings] = useState<Array<{ key: string; value: string; description: string }>>([]);
   const [broadcasts, setBroadcasts] = useState<BroadcastRecord[]>([]);
   const [editValues, setEditValues] = useState<Record<string, string>>({});
@@ -39,19 +53,22 @@ export const AdminDashboardPage: React.FC<Props> = ({ onNavigate }) => {
 
   const loadData = async () => {
     try {
-      const [dashRes, setRes, bcRes] = await Promise.all([
+      const [dashRes, analyticsRes, setRes, bcRes] = await Promise.all([
         apiFetch<{ stats: DashboardStats }>('/admin/dashboard'),
+        apiFetch<{ analytics: AdminAnalytics }>('/admin/analytics'),
         apiFetch<{ settings: Array<{ key: string; value: string; description: string }> }>(
           '/admin/settings'
         ),
         apiFetch<{ broadcasts: BroadcastRecord[] }>('/admin/broadcasts?limit=10')
       ]);
       setStats(dashRes.stats);
+      setAnalytics(analyticsRes.analytics);
       setSettings(setRes.settings);
       setBroadcasts(bcRes.broadcasts || []);
       const map: Record<string, string> = {};
       for (const s of setRes.settings) map[s.key] = s.value;
       setEditValues(map);
+      refreshAdminBadges();
     } catch (e: any) {
       setErr(e.message);
     }
@@ -162,6 +179,237 @@ export const AdminDashboardPage: React.FC<Props> = ({ onNavigate }) => {
             </div>
             <div className="text-xs text-slate-600 mt-1">Từ Sinh viên &amp; Quản lý</div>
           </button>
+        </div>
+      )}
+
+      {/* Analytics & Leaderboards */}
+      {analytics && (
+        <div className="space-y-6">
+          {/* Row 1: Activity Status Chart + Operational Metrics & Points by Semester */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-white rounded-3xl border border-blue-100 p-6 shadow-xs space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <BarChart3 className="w-5 h-5 text-blue-600" />
+                  <h2 className="text-base font-extrabold text-[#1E3A8A]">
+                    Phân bố Hoạt động theo Trạng thái
+                  </h2>
+                </div>
+                <span className="font-mono-data text-xs font-semibold text-slate-500">
+                  Tổng:{' '}
+                  {Object.values(analytics.activityByStatus).reduce((sum, n) => sum + n, 0)} HĐ
+                </span>
+              </div>
+
+              {(() => {
+                const totalActs = Math.max(
+                  1,
+                  Object.values(analytics.activityByStatus).reduce((sum, n) => sum + n, 0)
+                );
+                return (
+                  <div className="space-y-3">
+                    {ACTIVITY_STATUS_META.map((item) => {
+                      const val = analytics.activityByStatus[item.key] || 0;
+                      const pct = Math.round((val / totalActs) * 100);
+                      return (
+                        <div key={item.key} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-semibold text-slate-700">{item.label}</span>
+                            <span className="font-mono-data font-bold text-slate-800">
+                              {val} ({pct}%)
+                            </span>
+                          </div>
+                          <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${item.barClass}`}
+                              style={{ width: `${val > 0 ? Math.max(pct, 4) : 0}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
+              <div className="grid grid-cols-3 gap-2.5 pt-2 border-t border-slate-100">
+                <div className="p-3 rounded-2xl bg-[#F4F7FB] text-center">
+                  <div className="text-[11px] font-semibold text-slate-500">Tỷ lệ điểm danh</div>
+                  <div className="font-mono-data text-lg font-extrabold text-emerald-700 mt-0.5">
+                    {analytics.operationalMetrics.attendanceRate}%
+                  </div>
+                </div>
+                <div className="p-3 rounded-2xl bg-[#F4F7FB] text-center">
+                  <div className="text-[11px] font-semibold text-slate-500">MC đã duyệt / chờ</div>
+                  <div className="font-mono-data text-lg font-extrabold text-blue-700 mt-0.5">
+                    {analytics.operationalMetrics.confirmedProofs} /{' '}
+                    {analytics.operationalMetrics.pendingProofs}
+                  </div>
+                </div>
+                <div className="p-3 rounded-2xl bg-[#F4F7FB] text-center">
+                  <div className="text-[11px] font-semibold text-slate-500">TK đang khóa</div>
+                  <div className="font-mono-data text-lg font-extrabold text-rose-700 mt-0.5">
+                    {analytics.operationalMetrics.lockedUsers}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-3xl border border-blue-100 p-6 shadow-xs space-y-4">
+              <div className="flex items-center gap-2">
+                <ActivityIcon className="w-5 h-5 text-blue-600" />
+                <h2 className="text-base font-extrabold text-[#1E3A8A]">
+                  Điểm rèn luyện đã cấp theo Học kỳ
+                </h2>
+              </div>
+
+              {analytics.pointsBySemester.length === 0 ? (
+                <div className="py-10 text-center text-xs text-slate-500 bg-[#F4F7FB] rounded-2xl border border-dashed border-slate-200">
+                  Chưa có dữ liệu cộng điểm rèn luyện theo học kỳ.
+                </div>
+              ) : (
+                (() => {
+                  const maxPts = Math.max(
+                    1,
+                    ...analytics.pointsBySemester.map((s) => s.total_points)
+                  );
+                  return (
+                    <div className="space-y-3">
+                      {analytics.pointsBySemester.map((sem) => {
+                        const pct = Math.round((sem.total_points / maxPts) * 100);
+                        return (
+                          <div
+                            key={sem.semester}
+                            className="p-3 rounded-2xl bg-[#F4F7FB] border border-blue-100/70 space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-bold text-[#1E3A8A]">{sem.semester}</span>
+                              <span className="font-mono-data font-extrabold text-amber-700">
+                                {sem.total_points} đ • {sem.students_count} SV ({sem.awards_count}{' '}
+                                lượt)
+                              </span>
+                            </div>
+                            <div className="h-2 w-full rounded-full bg-white overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-gradient-to-r from-[#1E3A8A] to-blue-500"
+                                style={{ width: `${Math.max(pct, 5)}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()
+              )}
+            </div>
+          </div>
+
+          {/* Row 2: Top 5 Students & Top 5 Activities */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-white rounded-3xl border border-blue-100 p-6 shadow-xs space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Trophy className="w-5 h-5 text-amber-500" />
+                  <h2 className="text-base font-extrabold text-[#1E3A8A]">
+                    Top 5 Sinh viên tích cực
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('admin-students')}
+                  className="text-xs font-bold text-blue-700 hover:underline"
+                >
+                  Xem tất cả →
+                </button>
+              </div>
+              {analytics.topStudents.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-500">Chưa có sinh viên.</div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {analytics.topStudents.map((sv, idx) => (
+                    <div key={sv.id} className="py-2.5 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={`font-mono-data w-7 h-7 rounded-xl text-xs font-extrabold flex items-center justify-center shrink-0 ${
+                            idx === 0
+                              ? 'bg-amber-100 text-amber-800'
+                              : idx === 1
+                                ? 'bg-slate-200 text-slate-700'
+                                : idx === 2
+                                  ? 'bg-orange-100 text-orange-800'
+                                  : 'bg-blue-50 text-blue-700'
+                          }`}
+                        >
+                          #{idx + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="font-bold text-sm text-slate-900 truncate">
+                            {sv.full_name}
+                          </div>
+                          <div className="font-mono-data text-[11px] text-slate-500">
+                            {sv.student_code} • {sv.approved_activities_count} HĐ tham gia
+                          </div>
+                        </div>
+                      </div>
+                      <span className="font-mono-data px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-xs font-extrabold text-amber-800 shrink-0">
+                        {sv.total_points} đ
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white rounded-3xl border border-blue-100 p-6 shadow-xs space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Award className="w-5 h-5 text-blue-600" />
+                  <h2 className="text-base font-extrabold text-[#1E3A8A]">
+                    Top 5 Hoạt động thu hút nhất
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('admin-activities')}
+                  className="text-xs font-bold text-blue-700 hover:underline"
+                >
+                  Quản lý HĐ →
+                </button>
+              </div>
+              {analytics.topActivities.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-500">
+                  Chưa có hoạt động đang công khai.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {analytics.topActivities.map((act) => (
+                    <div
+                      key={act.id}
+                      className="p-3 rounded-2xl bg-[#F4F7FB] border border-blue-100/70 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="font-bold text-sm text-slate-900 truncate">{act.title}</div>
+                        <span className="font-mono-data text-xs font-bold text-blue-800 shrink-0">
+                          {act.approved_count}/{act.max_participants} SV ({act.fill_rate}%)
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 flex items-center justify-between">
+                        <span>QL: {act.manager_name}</span>
+                        <span>+{act.training_points} đ RL</span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-white overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-blue-600"
+                          style={{ width: `${act.fill_rate}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
 

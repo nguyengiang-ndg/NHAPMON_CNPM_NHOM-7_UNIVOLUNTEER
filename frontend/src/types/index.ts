@@ -227,3 +227,38 @@ export interface AuditLogItem {
   details: Record<string, unknown> | null;
   created_at: string;
 }
+
+export interface AdminAnalytics {
+  activityByStatus: Record<string, number>;
+  pointsBySemester: Array<{
+    semester: string;
+    total_points: number;
+    awards_count: number;
+    students_count: number;
+  }>;
+  topStudents: Array<{
+    id: number;
+    full_name: string;
+    student_code: string;
+    total_points: number;
+    approved_activities_count: number;
+  }>;
+  topActivities: Array<{
+    id: number;
+    title: string;
+    location: string;
+    manager_name: string;
+    approved_count: number;
+    max_participants: number;
+    training_points: number;
+    fill_rate: number;
+  }>;
+  operationalMetrics: {
+    totalApprovedRegistrations: number;
+    totalAttendanceRecords: number;
+    attendanceRate: number;
+    confirmedProofs: number;
+    pendingProofs: number;
+    lockedUsers: number;
+  };
+}

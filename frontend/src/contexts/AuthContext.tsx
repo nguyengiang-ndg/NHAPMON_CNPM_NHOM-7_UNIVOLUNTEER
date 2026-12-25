@@ -1,10 +1,16 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { apiFetch, getStoredToken, setStoredToken } from '../api/client';
-import { AppNotification, User } from '../types';
+import { AppNotification, DashboardStats, User } from '../types';
 
 interface PendingCheckIn {
   activityId: number;
   pin: string;
+}
+
+export interface AdminBadgeCounts {
+  pendingManagers: number;
+  pendingActivities: number;
+  openReports: number;
 }
 
 interface AuthContextValue {
@@ -13,6 +19,7 @@ interface AuthContextValue {
   notifications: AppNotification[];
   unreadCount: number;
   totalPoints: number;
+  adminBadges: AdminBadgeCounts;
   pendingRegisterActivityId: number | null;
   setPendingRegisterActivityId: (id: number | null) => void;
   pendingCheckIn: PendingCheckIn | null;
@@ -20,6 +27,7 @@ interface AuthContextValue {
   setSession: (token: string, user: User) => Promise<void>;
   logout: () => void;
   refreshUserData: () => Promise<void>;
+  refreshAdminBadges: () => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
 }
 
@@ -30,8 +38,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState(true);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [totalPoints, setTotalPoints] = useState(0);
+  const [adminBadges, setAdminBadges] = useState<AdminBadgeCounts>({
+    pendingManagers: 0,
+    pendingActivities: 0,
+    openReports: 0
+  });
   const [pendingRegisterActivityId, setPendingRegisterActivityId] = useState<number | null>(null);
   const [pendingCheckIn, setPendingCheckIn] = useState<PendingCheckIn | null>(null);
+
+  const refreshAdminBadges = useCallback(async () => {
+    try {
+      const res = await apiFetch<{ stats: DashboardStats }>('/admin/dashboard');
+      setAdminBadges({
+        pendingManagers: res.stats.pendingManagers || 0,
+        pendingActivities:
+          (res.stats.pendingActivities || 0) + (res.stats.cancelRequestedActivities || 0),
+        openReports: res.stats.openReports || 0
+      });
+    } catch {
+      // ignore badge fetch errors
+    }
+  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -63,18 +90,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (meRes.user.role === 'STUDENT') {
         const ptsRes = await apiFetch<{ totalPoints: number }>('/student/points');
         setTotalPoints(ptsRes.totalPoints);
+        setAdminBadges({ pendingManagers: 0, pendingActivities: 0, openReports: 0 });
+      } else if (meRes.user.role === 'ADMIN') {
+        setTotalPoints(0);
+        await refreshAdminBadges();
       } else {
         setTotalPoints(0);
+        setAdminBadges({ pendingManagers: 0, pendingActivities: 0, openReports: 0 });
       }
     } catch {
       setStoredToken(null);
       setUser(null);
       setNotifications([]);
       setTotalPoints(0);
+      setAdminBadges({ pendingManagers: 0, pendingActivities: 0, openReports: 0 });
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [refreshAdminBadges]);
 
   useEffect(() => {
     refreshUserData();
@@ -91,6 +124,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
     setNotifications([]);
     setTotalPoints(0);
+    setAdminBadges({ pendingManagers: 0, pendingActivities: 0, openReports: 0 });
     setPendingRegisterActivityId(null);
     setPendingCheckIn(null);
   };
@@ -110,6 +144,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         notifications,
         unreadCount,
         totalPoints,
+        adminBadges,
         pendingRegisterActivityId,
         setPendingRegisterActivityId,
         pendingCheckIn,
@@ -117,6 +152,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setSession,
         logout,
         refreshUserData,
+        refreshAdminBadges,
         markAllNotificationsRead
       }}
     >
