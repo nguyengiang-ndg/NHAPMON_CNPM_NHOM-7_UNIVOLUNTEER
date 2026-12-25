@@ -239,4 +239,41 @@ expect(notifs.some((n) => n.message === 'Hệ thống bảo trì lúc 0h')).toBe
     expect(parseBooleanFlag('abc')).toBeNull();
     expect(parseBooleanFlag(undefined)).toBeNull();
   });
+
+  it('listAuditLogs(): Tự động ghi nhận nhật ký kiểm toán khi đổi cấu hình, khóa tài khoản và lọc không dấu', () => {
+    // 1. Arrange
+    const sv = authService.registerStudent({
+      email: 'sv.audit@gmail.com',
+      studentCode: '21T1020501',
+      fullName: 'Lê Thị Minh Châu',
+      dob: '2004-09-10',
+      phone: '0912345601',
+      password: 'password123'
+    }).user;
+
+    // 2. Act
+    adminService.updateSystemSetting('PROOF_WINDOW_HOURS', '72');
+    adminService.toggleUserLock(sv.id, true);
+
+    const allLogs = adminService.listAuditLogs() as Array<{
+      action: string;
+      summary: string;
+      details: Record<string, unknown> | null;
+    }>;
+    const settingLogs = adminService.listAuditLogs({ action: 'UPDATE_SETTING' }) as Array<{
+      details: Record<string, unknown> | null;
+    }>;
+    const searchLogs = adminService.listAuditLogs({ search: 'minh chau' }) as Array<{
+      action: string;
+    }>;
+
+    // 3. Assert
+    expect(allLogs.length).toBe(2);
+    expect(allLogs[0].action).toBe('TOGGLE_USER_LOCK');
+    expect(settingLogs.length).toBe(1);
+    expect(settingLogs[0].details?.oldValue).toBe('48');
+    expect(settingLogs[0].details?.newValue).toBe('72');
+    expect(searchLogs.length).toBe(1);
+    expect(searchLogs[0].action).toBe('TOGGLE_USER_LOCK');
+  });
 });
