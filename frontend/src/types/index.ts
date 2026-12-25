@@ -183,6 +183,7 @@ export interface ReportItem {
   sender_role: 'STUDENT' | 'MANAGER';
   target_type: 'ACTIVITY' | 'USER' | 'PROOF' | 'OTHER';
   target_id: number | null;
+  target_label?: string | null;
   title: string;
   content: string;
   status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
@@ -195,6 +196,13 @@ export interface ReportItem {
   reporter_student_code?: string | null;
 }
 
+export interface ReportSummary {
+  total: number;
+  open: number;
+  inProgress: number;
+  resolved: number;
+}
+
 export interface DashboardStats {
   totalStudents: number;
   activeManagers: number;
@@ -204,4 +212,61 @@ export interface DashboardStats {
   cancelRequestedActivities: number;
   openReports: number;
   totalPointsAwarded: number;
+}
+
+export interface BroadcastRecord {
+  id: number;
+  title: string;
+  message: string;
+  target_role: 'ALL' | 'STUDENT' | 'MANAGER';
+  sent_count: number;
+  created_at: string;
+}
+
+export interface AuditLogItem {
+  id: number;
+  admin_id: number | null;
+  admin_name: string;
+  admin_email?: string | null;
+  action: string;
+  target_type: string;
+  target_id: number | null;
+  summary: string;
+  details: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface AdminAnalytics {
+  activityByStatus: Record<string, number>;
+  pointsBySemester: Array<{
+    semester: string;
+    total_points: number;
+    awards_count: number;
+    students_count: number;
+  }>;
+  topStudents: Array<{
+    id: number;
+    full_name: string;
+    student_code: string;
+    total_points: number;
+    approved_activities_count: number;
+  }>;
+  topActivities: Array<{
+    id: number;
+    title: string;
+    location: string;
+    manager_name: string;
+    approved_count: number;
+    max_participants: number;
+    training_points: number;
+    fill_rate: number;
+  }>;
+  operationalMetrics: {
+    totalApprovedRegistrations: number;
+    totalAttendanceRecords: number;
+    attendanceRate: number;
+    confirmedProofs: number;
+    pendingProofs: number;
+    lockedUsers: number;
+  };
 }

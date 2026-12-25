@@ -70,6 +70,15 @@ export function createAdminReportRouter(
     }
   });
 
+  router.get('/admin/analytics', authenticate, requireRole('ADMIN'), (_req, res, next) => {
+    try {
+      const analytics = arService.getAdminAnalytics();
+      res.json({ analytics });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.get('/admin/settings', authenticate, requireRole('ADMIN'), (_req, res, next) => {
     try {
       const settings = arService.getSystemSettings();
@@ -79,9 +88,13 @@ export function createAdminReportRouter(
     }
   });
 
-  router.put('/admin/settings/:key', authenticate, requireRole('ADMIN'), (req, res, next) => {
+  router.put('/admin/settings/:key', authenticate, requireRole('ADMIN'), (req: AuthRequest, res, next) => {
     try {
-      const setting = arService.updateSystemSetting(String(req.params.key), String(req.body.value));
+      const setting = arService.updateSystemSetting(
+        String(req.params.key),
+        String(req.body.value),
+        req.authUser!.userId
+      );
       res.json({ message: 'Cập nhật cấu hình thành công.', setting });
     } catch (err) {
       next(err);
@@ -91,20 +104,44 @@ export function createAdminReportRouter(
   router.get('/admin/managers', authenticate, requireRole('ADMIN'), (req, res, next) => {
     try {
       const status = req.query.status ? String(req.query.status) : undefined;
-      const managers = arService.listManagers(status);
+      const search = req.query.search ? String(req.query.search) : '';
+      const managers = arService.listManagers(status, search);
       res.json({ managers });
     } catch (err) {
       next(err);
     }
   });
 
-  router.post('/admin/managers/:id/review', authenticate, requireRole('ADMIN'), (req, res, next) => {
+  router.post(
+    '/admin/managers/bulk-approve',
+    authenticate,
+    requireRole('ADMIN'),
+    (req: AuthRequest, res, next) => {
+      try {
+        const ids = Array.isArray(req.body?.managerIds) ? req.body.managerIds : [];
+        const result = arService.bulkApproveManagers(ids, req.authUser!.userId);
+        res.json({
+          message: `Đã duyệt hàng loạt ${result.approvedIds.length} tài khoản Quản lý.`,
+          ...result
+        });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post('/admin/managers/:id/review', authenticate, requireRole('ADMIN'), (req: AuthRequest, res, next) => {
     try {
       const { decision, rejectReason } = req.body as {
         decision: 'APPROVE' | 'REJECT';
         rejectReason?: string;
       };
-      const manager = arService.reviewManagerAccount(Number(req.params.id), decision, rejectReason);
+      const manager = arService.reviewManagerAccount(
+        Number(req.params.id),
+        decision,
+        rejectReason,
+        req.authUser!.userId
+      );
       res.json({
         message: decision === 'APPROVE' ? 'Đã duyệt tài khoản Quản lý.' : 'Đã từ chối tài khoản Quản lý.',
         manager
@@ -114,7 +151,7 @@ export function createAdminReportRouter(
     }
   });
 
- router.post('/admin/users/:id/lock', authenticate, requireRole('ADMIN'), (req, res, next) => {
+ router.post('/admin/users/:id/lock', authenticate, requireRole('ADMIN'), (req: AuthRequest, res, next) => {
   try {
     const parsedLock = parseBooleanFlag(req.body?.lock);
     if (parsedLock === null) {
@@ -123,7 +160,7 @@ export function createAdminReportRouter(
     }
 
     const targetUserId = Number(req.params.id);
-    const updatedUser = arService.toggleUserLock(targetUserId, parsedLock);
+    const updatedUser = arService.toggleUserLock(targetUserId, parsedLock, req.authUser!.userId);
     const statusMessage = parsedLock ? 'Đã khóa tài khoản.' : 'Đã mở khóa tài khoản.';
 
     res.json({ message: statusMessage, user: updatedUser });
@@ -135,25 +172,52 @@ export function createAdminReportRouter(
   router.get('/admin/students', authenticate, requireRole('ADMIN'), (req, res, next) => {
     try {
       const search = req.query.search ? String(req.query.search) : '';
-      const students = arService.listStudentsForAdmin(search);
+      const status = req.query.status ? String(req.query.status) : undefined;
+      const semester = req.query.semester ? String(req.query.semester) : undefined;
+      const sortBy = req.query.sortBy ? String(req.query.sortBy) : undefined;
+      const students = arService.listStudentsForAdmin({ search, status, semester, sortBy });
       res.json({ students });
     } catch (err) {
       next(err);
     }
   });
-router.get(
+  router.get(
     '/admin/students/export-csv',
     authenticate,
     requireRole('ADMIN'),
-    (_req: AuthRequest, res, next) => {
+    (req: AuthRequest, res, next) => {
       try {
-        const csv = arService.exportStudentsSummaryCsv();
+        const search = req.query.search ? String(req.query.search) : '';
+        const status = req.query.status ? String(req.query.status) : undefined;
+        const semester = req.query.semester ? String(req.query.semester) : undefined;
+        const sortBy = req.query.sortBy ? String(req.query.sortBy) : undefined;
+        const csv = arService.exportStudentsSummaryCsv({ search, status, semester, sortBy });
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
         res.setHeader(
           'Content-Disposition',
           'attachment; filename="bao-cao-diem-sinh-vien.csv"'
         );
         res.send(csv);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+  router.post(
+    '/admin/students/:id/adjust-points',
+    authenticate,
+    requireRole('ADMIN'),
+    (req: AuthRequest, res, next) => {
+      try {
+        const result = arService.adjustStudentPoints(
+          Number(req.params.id),
+          req.body || {},
+          req.authUser!.userId
+        );
+        res.status(201).json({
+          message: 'Đã điều chỉnh điểm rèn luyện cho sinh viên thành công.',
+          ...result
+        });
       } catch (err) {
         next(err);
       }
@@ -171,20 +235,96 @@ router.get(
   router.get('/admin/activities', authenticate, requireRole('ADMIN'), (req, res, next) => {
     try {
       const status = req.query.status ? String(req.query.status) : undefined;
-      const activities = arService.listActivitiesForAdmin(status);
+      const search = req.query.search ? String(req.query.search) : '';
+      const activities = arService.listActivitiesForAdmin(status, search);
       res.json({ activities });
     } catch (err) {
       next(err);
     }
   });
 
-  router.post('/admin/activities/:id/review', authenticate, requireRole('ADMIN'), (req, res, next) => {
+  router.get(
+    '/admin/activities/export-csv',
+    authenticate,
+    requireRole('ADMIN'),
+    (req: AuthRequest, res, next) => {
+      try {
+        const status = req.query.status ? String(req.query.status) : undefined;
+        const search = req.query.search ? String(req.query.search) : '';
+        const csv = arService.exportActivitiesSummaryCsv(status, search);
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename="bao-cao-hoat-dong.csv"'
+        );
+        res.send(csv);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/admin/activities/bulk-approve',
+    authenticate,
+    requireRole('ADMIN'),
+    (req: AuthRequest, res, next) => {
+      try {
+        const ids = Array.isArray(req.body?.activityIds) ? req.body.activityIds : [];
+        const result = arService.bulkApproveActivities(ids, req.authUser!.userId);
+        res.json({
+          message: `Đã duyệt hàng loạt ${result.approvedIds.length} hoạt động.`,
+          ...result
+        });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.get('/admin/activities/:id/detail', authenticate, requireRole('ADMIN'), (req, res, next) => {
+    try {
+      const detail = arService.getActivityDetailForAdmin(Number(req.params.id));
+      res.json(detail);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post(
+    '/admin/activities/:id/force-cancel',
+    authenticate,
+    requireRole('ADMIN'),
+    (req: AuthRequest, res, next) => {
+      try {
+        const reason = String(req.body?.reason || '');
+        const activity = arService.forceCancelActivityByAdmin(
+          Number(req.params.id),
+          reason,
+          req.authUser!.userId
+        );
+        res.json({
+          message: 'Đã đình chỉ hoạt động và gửi thông báo tới Quản lý cùng các sinh viên.',
+          activity
+        });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post('/admin/activities/:id/review', authenticate, requireRole('ADMIN'), (req: AuthRequest, res, next) => {
     try {
       const { decision, rejectReason } = req.body as {
         decision: 'APPROVE' | 'REJECT';
         rejectReason?: string;
       };
-      const activity = arService.reviewActivityProposal(Number(req.params.id), decision, rejectReason);
+      const activity = arService.reviewActivityProposal(
+        Number(req.params.id),
+        decision,
+        rejectReason,
+        req.authUser!.userId
+      );
       res.json({
         message: decision === 'APPROVE' ? 'Đã duyệt hoạt động.' : 'Đã từ chối hoạt động.',
         activity
@@ -194,13 +334,18 @@ router.get(
     }
   });
 
-  router.post('/admin/activities/:id/review-cancel', authenticate, requireRole('ADMIN'), (req, res, next) => {
+  router.post('/admin/activities/:id/review-cancel', authenticate, requireRole('ADMIN'), (req: AuthRequest, res, next) => {
     try {
       const { decision, note } = req.body as {
         decision: 'APPROVE' | 'REJECT';
         note?: string;
       };
-      const activity = arService.reviewActivityCancelRequest(Number(req.params.id), decision, note);
+      const activity = arService.reviewActivityCancelRequest(
+        Number(req.params.id),
+        decision,
+        note,
+        req.authUser!.userId
+      );
       res.json({
         message:
           decision === 'APPROVE'
@@ -217,17 +362,25 @@ router.get(
     try {
       const senderRole = req.query.senderRole ? String(req.query.senderRole) : undefined;
       const status = req.query.status ? String(req.query.status) : undefined;
-      const reports = arService.listReportsForAdmin(senderRole, status);
-      res.json({ reports });
+      const targetType = req.query.targetType ? String(req.query.targetType) : undefined;
+      const search = req.query.search ? String(req.query.search) : '';
+      const reports = arService.listReportsForAdmin(senderRole, status, targetType, search);
+      const summary = arService.getReportsSummary();
+      res.json({ reports, summary });
     } catch (err) {
       next(err);
     }
   });
 
-  router.put('/admin/reports/:id', authenticate, requireRole('ADMIN'), (req, res, next) => {
+  router.put('/admin/reports/:id', authenticate, requireRole('ADMIN'), (req: AuthRequest, res, next) => {
     try {
       const { status, adminResponse } = req.body as { status: ReportStatus; adminResponse: string };
-      const report = arService.resolveReport(Number(req.params.id), status, adminResponse || '');
+      const report = arService.resolveReport(
+        Number(req.params.id),
+        status,
+        adminResponse || '',
+        req.authUser!.userId
+      );
       res.json({
         message: 'Đã cập nhật xử lý báo cáo.',
         report
@@ -237,7 +390,29 @@ router.get(
     }
   });
 
-router.post(
+  router.get('/admin/audit-logs', authenticate, requireRole('ADMIN'), (req, res, next) => {
+    try {
+      const action = req.query.action ? String(req.query.action) : undefined;
+      const search = req.query.search ? String(req.query.search) : undefined;
+      const limit = req.query.limit ? Number(req.query.limit) : 60;
+      const logs = arService.listAuditLogs({ action, search, limit });
+      res.json({ logs });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/admin/broadcasts', authenticate, requireRole('ADMIN'), (req, res, next) => {
+    try {
+      const limit = req.query.limit ? Number(req.query.limit) : 20;
+      const broadcasts = arService.listBroadcastHistory(limit);
+      res.json({ broadcasts });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post(
     '/admin/broadcasts',
     authenticate,
     requireRole('ADMIN'),
@@ -248,7 +423,12 @@ router.post(
           message: string;
           targetRole: string;
         };
-        const result = arService.sendBroadcastNotification(title, message, targetRole);
+        const result = arService.sendBroadcastNotification(
+          title,
+          message,
+          targetRole,
+          req.authUser!.userId
+        );
         res.status(201).json({
           success: true,
           message: `Đã gửi thông báo đến ${result.sentCount} người dùng.`,

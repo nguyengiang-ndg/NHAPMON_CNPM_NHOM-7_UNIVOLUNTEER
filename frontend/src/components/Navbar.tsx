@@ -8,6 +8,7 @@ import {
   ClipboardList,
   Flag,
   HeartHandshake,
+  History,
   Home,
   LogIn,
   LogOut,
@@ -33,7 +34,8 @@ export type PageKey =
   | 'admin-managers'
   | 'admin-activities'
   | 'admin-students'
-  | 'admin-reports';
+  | 'admin-reports'
+  | 'admin-audit-logs';
 
 interface NavbarProps {
   currentPage: PageKey;
@@ -46,8 +48,15 @@ export const Navbar: React.FC<NavbarProps> = ({
   onNavigate,
   onOpenStudentProfile
 }) => {
-  const { user, notifications, unreadCount, totalPoints, logout, markAllNotificationsRead } =
-    useAuth();
+  const {
+    user,
+    notifications,
+    unreadCount,
+    totalPoints,
+    adminBadges,
+    logout,
+    markAllNotificationsRead
+  } = useAuth();
   const [notifOpen, setNotifOpen] = useState(false);
 
   const navButtonClass = (active: boolean) =>
@@ -186,6 +195,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   <UserCheck className="w-4 h-4" />
                   Duyệt Quản lý
+                  {adminBadges.pendingManagers > 0 && (
+                    <span className="font-mono-data ml-0.5 px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[10px] font-extrabold">
+                      {adminBadges.pendingManagers > 99 ? '99+' : adminBadges.pendingManagers}
+                    </span>
+                  )}
                 </button>
                 <button
                   onClick={() => onNavigate('admin-activities')}
@@ -193,6 +207,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   <ShieldCheck className="w-4 h-4" />
                   Duyệt Hoạt động
+                  {adminBadges.pendingActivities > 0 && (
+                    <span className="font-mono-data ml-0.5 px-1.5 py-0.2 rounded-full bg-blue-500 text-white text-[10px] font-extrabold">
+                      {adminBadges.pendingActivities > 99 ? '99+' : adminBadges.pendingActivities}
+                    </span>
+                  )}
                 </button>
                 <button
                   onClick={() => onNavigate('admin-students')}
@@ -207,6 +226,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   <Flag className="w-4 h-4" />
                   Báo cáo
+                  {adminBadges.openReports > 0 && (
+                    <span className="font-mono-data ml-0.5 px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-extrabold">
+                      {adminBadges.openReports > 99 ? '99+' : adminBadges.openReports}
+                    </span>
+                  )}
+                </button>
+                <button
+                  onClick={() => onNavigate('admin-audit-logs')}
+                  className={navButtonClass(currentPage === 'admin-audit-logs')}
+                >
+                  <History className="w-4 h-4" />
+                  Nhật ký
                 </button>
               </>
             )}
@@ -435,6 +466,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                   className={navButtonClass(currentPage === 'admin-reports')}
                 >
                   Báo cáo
+                </button>
+                <button
+                  onClick={() => onNavigate('admin-audit-logs')}
+                  className={navButtonClass(currentPage === 'admin-audit-logs')}
+                >
+                  Nhật ký
                 </button>
               </>
             )}

@@ -305,8 +305,41 @@ CREATE TABLE IF NOT EXISTS semesters (
       title TEXT NOT NULL,
       message TEXT NOT NULL,
       target_role TEXT NOT NULL CHECK(target_role IN ('ALL', 'STUDENT', 'MANAGER')),
-      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')));
+      sent_count INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours'))
+    );
+
+    CREATE TABLE IF NOT EXISTS admin_audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      admin_id INTEGER,
+      action TEXT NOT NULL,
+      target_type TEXT NOT NULL,
+      target_id INTEGER,
+      summary TEXT NOT NULL,
+      details_json TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
+      FOREIGN KEY (admin_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS point_adjustments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      student_id INTEGER NOT NULL,
+      admin_id INTEGER,
+      points INTEGER NOT NULL,
+      semester TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
+      FOREIGN KEY (student_id) REFERENCES users(id),
+      FOREIGN KEY (admin_id) REFERENCES users(id)
+    );
   `);
+
+  const broadcastColumns = db
+    .prepare('PRAGMA table_info(broadcast_notifications)')
+    .all() as Array<{ name: string }>;
+  if (!broadcastColumns.some((col) => col.name === 'sent_count')) {
+    db.exec('ALTER TABLE broadcast_notifications ADD COLUMN sent_count INTEGER NOT NULL DEFAULT 0;');
+  }
 
   db.prepare(
     `INSERT OR IGNORE INTO system_settings (key, value, description) VALUES (?, ?, ?)`
@@ -365,6 +398,8 @@ const UTC7_TIMESTAMP_COLUMNS: Array<[string, string]> = [
   ['attendance_records', 'checked_in_at'],
   ['semesters', 'created_at'],
   ['broadcast_notifications', 'created_at'],
+  ['admin_audit_logs', 'created_at'],
+  ['point_adjustments', 'created_at'],
 ];
 
 function migrateTimestampsToUtc7(db: SqliteDatabase): void {

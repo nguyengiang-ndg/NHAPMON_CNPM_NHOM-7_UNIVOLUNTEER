@@ -15,6 +15,7 @@ import { AdminManagersPage } from './pages/admin/AdminManagersPage';
 import { AdminActivitiesPage } from './pages/admin/AdminActivitiesPage';
 import { AdminStudentsPage } from './pages/admin/AdminStudentsPage';
 import { AdminReportsPage } from './pages/admin/AdminReportsPage';
+import { AdminAuditLogsPage } from './pages/admin/AdminAuditLogsPage';
 
 const AppShell: React.FC = () => {
   const { user, loading, pendingCheckIn } = useAuth();
@@ -129,6 +130,12 @@ const AppShell: React.FC = () => {
       case 'admin-reports':
         return user?.role === 'ADMIN' ? (
           <AdminReportsPage />
+        ) : (
+          <HomePage onNavigate={navigateTo} />
+        );
+      case 'admin-audit-logs':
+        return user?.role === 'ADMIN' ? (
+          <AdminAuditLogsPage />
         ) : (
           <HomePage onNavigate={navigateTo} />
         );
