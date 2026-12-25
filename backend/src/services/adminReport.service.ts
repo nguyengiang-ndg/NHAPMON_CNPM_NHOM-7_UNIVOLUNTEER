@@ -108,6 +108,120 @@ export class AdminReportService {
     };
   }
 
+  public getAdminAnalytics() {
+    const statusRows = this.db
+      .prepare('SELECT status, COUNT(*) AS count FROM activities GROUP BY status')
+      .all() as Array<{ status: string; count: number }>;
+
+    const activityByStatus: Record<string, number> = {
+      PENDING_APPROVAL: 0,
+      APPROVED: 0,
+      CANCEL_REQUESTED: 0,
+      CANCELLED: 0,
+      REJECTED: 0
+    };
+    for (const r of statusRows) {
+      activityByStatus[r.status] = Number(r.count || 0);
+    }
+
+    const pointsBySemester = this.db
+      .prepare(
+        `SELECT
+           semester,
+           COALESCE(SUM(points), 0) AS total_points,
+           COUNT(*) AS awards_count,
+           COUNT(DISTINCT student_id) AS students_count
+         FROM point_histories
+         GROUP BY semester
+         ORDER BY semester DESC`
+      )
+      .all()
+      .map((r) => ({
+        semester: String(r.semester),
+        total_points: Number(r.total_points || 0),
+        awards_count: Number(r.awards_count || 0),
+        students_count: Number(r.students_count || 0)
+      }));
+
+    const topStudents = this.db
+      .prepare(
+        `SELECT
+           u.id,
+           u.full_name,
+           u.student_code,
+           (SELECT COALESCE(SUM(ph.points), 0) FROM point_histories ph WHERE ph.student_id = u.id) AS total_points,
+           (SELECT COUNT(*) FROM registrations r WHERE r.student_id = u.id AND r.status = 'APPROVED') AS approved_activities_count
+         FROM users u
+         WHERE u.role = 'STUDENT'
+         ORDER BY total_points DESC, approved_activities_count DESC, u.id ASC
+         LIMIT 5`
+      )
+      .all()
+      .map((r) => ({
+        id: Number(r.id),
+        full_name: String(r.full_name),
+        student_code: String(r.student_code || ''),
+        total_points: Number(r.total_points || 0),
+        approved_activities_count: Number(r.approved_activities_count || 0)
+      }));
+
+    const topActivities = this.db
+      .prepare(
+        `SELECT
+           a.id,
+           a.title,
+           a.location,
+           a.max_participants,
+           a.training_points,
+           u.full_name AS manager_name,
+           (SELECT COUNT(*) FROM registrations r WHERE r.activity_id = a.id AND r.status IN ('APPROVED', 'CANCEL_REQUESTED')) AS approved_count
+         FROM activities a
+         JOIN users u ON u.id = a.manager_id
+         WHERE a.status = 'APPROVED'
+         ORDER BY (CAST((SELECT COUNT(*) FROM registrations r WHERE r.activity_id = a.id AND r.status IN ('APPROVED', 'CANCEL_REQUESTED')) AS REAL) / a.max_participants) DESC,
+                  approved_count DESC,
+                  a.id DESC
+         LIMIT 5`
+      )
+      .all()
+      .map((r) => {
+        const approved = Number(r.approved_count || 0);
+        const max = Math.max(1, Number(r.max_participants || 1));
+        return {
+          id: Number(r.id),
+          title: String(r.title),
+          location: String(r.location),
+          manager_name: String(r.manager_name),
+          approved_count: approved,
+          max_participants: max,
+          training_points: Number(r.training_points || 0),
+          fill_rate: Math.min(100, Math.round((approved / max) * 100))
+        };
+      });
+
+    const count = (sql: string) => Number((this.db.prepare(sql).get() as { cnt: number }).cnt || 0);
+    const totalApprovedRegs = count("SELECT COUNT(*) AS cnt FROM registrations WHERE status = 'APPROVED'");
+    const totalAttendance = count('SELECT COUNT(*) AS cnt FROM attendance_records');
+    const confirmedProofs = count("SELECT COUNT(*) AS cnt FROM proof_submissions WHERE status = 'CONFIRMED'");
+    const pendingProofs = count("SELECT COUNT(*) AS cnt FROM proof_submissions WHERE status = 'SUBMITTED'");
+    const lockedUsers = count("SELECT COUNT(*) AS cnt FROM users WHERE status = 'LOCKED'");
+
+    return {
+      activityByStatus,
+      pointsBySemester,
+      topStudents,
+      topActivities,
+      operationalMetrics: {
+        totalApprovedRegistrations: totalApprovedRegs,
+        totalAttendanceRecords: totalAttendance,
+        attendanceRate: totalApprovedRegs > 0 ? Math.round((totalAttendance / totalApprovedRegs) * 100) : 0,
+        confirmedProofs,
+        pendingProofs,
+        lockedUsers
+      }
+    };
+  }
+
   public getSystemSettings() {
     return this.db.prepare('SELECT * FROM system_settings ORDER BY key ASC').all();
   }

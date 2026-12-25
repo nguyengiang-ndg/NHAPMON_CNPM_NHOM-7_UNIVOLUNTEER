@@ -70,6 +70,15 @@ export function createAdminReportRouter(
     }
   });
 
+  router.get('/admin/analytics', authenticate, requireRole('ADMIN'), (_req, res, next) => {
+    try {
+      const analytics = arService.getAdminAnalytics();
+      res.json({ analytics });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.get('/admin/settings', authenticate, requireRole('ADMIN'), (_req, res, next) => {
     try {
       const settings = arService.getSystemSettings();
