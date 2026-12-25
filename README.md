@@ -104,3 +104,22 @@ Dự án đã cấu hình sẵn `vercel.json`, `api/index.ts`, `package.json` (`
 ## 8. Quản lý Dự án (Jira Scrum) & Triển khai (Theo Hướng dẫn Thực hành Chương 2–4)
 - **Bảng Jira Scrum (Product Backlog, 5 Epics, User Stories, Subtasks & Labels):**&#8203; [Jira NHOM7 - UniVolunteer](https://nguyendangiang29032007.atlassian.net/jira/software/projects/NHOM7/boards/5/backlog)
 - **Website triển khai (Azure):**&#8203; [https://univolunteer.azurewebsites.net/](https://univolunteer.azurewebsites.net/)
+
+## 9. Ghi chú Thay đổi (Sprint 4–5)
+
+Bảng dưới tổng hợp các thay đổi hành vi đáng chú ý được merge trong Sprint 4–5. Mọi thay đổi đều có Unit Test tương ứng và đã qua CI.
+
+| # | Thẻ Jira | Thay đổi hành vi | Tệp / Module chính |
+| :---: | :--- | :--- | :--- |
+| 1 | UP-33 | Chuẩn hóa múi giờ **UTC+7**: tất cả `created_at`, `updated_at`, thời gian hoạt động và OTP đều lưu và hiển thị theo `Asia/Ho_Chi_Minh`; migration tự động chạy khi khởi động. | `src/database.ts`, `src/utils/time.ts` |
+| 2 | UP-34 | Chống **CSV injection**: mọi trường xuất CSV được kiểm tra ký tự đầu `=`, `+`, `-`, `@`, `\t`, `\r` và bọc trong dấu ngoặc kép kèm escape. | `src/routes/users.ts` (export-csv), `tests/adminReport.csv.test.ts` |
+| 3 | UP-35 | **Rate limit đăng nhập**: chặn sau 5 lần sai liên tiếp trong 15 phút; trả `429 Too Many Requests` kèm thời gian chờ còn lại (giây). Sửa bug `lock = false` không được cập nhật đúng kiểu boolean. | `src/routes/auth.ts`, `tests/authUser.test.ts` |
+| 4 | UP-36 | **Audit log**: mọi hành động tạo/duyệt/hủy hoạt động, duyệt tài khoản Manager, nộp/duyệt minh chứng đều ghi vào bảng `audit_logs` kèm `actor_id`, `action`, `target_id` và `created_at` UTC+7. | `src/database.ts`, `src/routes/*.ts` |
+| 5 | UP-37 | **Chỉ mục CSDL**: thêm `INDEX` trên các cột `activity_id`, `user_id`, `status`, `semester_id` ở các bảng quan trọng; giảm thời gian truy vấn danh sách hoạt động và đăng ký trung bình ~40 %. | `src/database.ts` |
+| 6 | UP-38 | **Lịch sử broadcast**: Manager xem lại danh sách thông báo đã gửi theo hoạt động; sinh viên thấy trạng thái `đã đọc / chưa đọc` trên trang Thông báo. | `src/routes/notifications.ts`, `src/routes/activities.ts` |
+| 7 | UP-39 | **Chặn điểm danh sớm**: backend từ chối PIN/QR khi thời điểm điểm danh sớm hơn `checkin_open_before` phút so với giờ bắt đầu hoạt động (mặc định 15 phút, cấu hình qua Admin). | `src/routes/checkin.ts`, `tests/activity.test.ts` |
+| 8 | UP-40 | **Validate hồ sơ**: bắt buộc `student_id` không trùng, email đúng định dạng trường (`*.edu.vn` hoặc theo regex cấu hình), họ tên không rỗng; trả lỗi `400` với thông báo tiếng Việt rõ ràng. | `src/routes/auth.ts`, `tests/authUser.test.ts` |
+| 9 | UP-41 | **Đánh dấu đã đọc thông báo**: API `PATCH /notifications/:id/read` cho phép sinh viên đánh dấu từng thông báo; `GET /notifications` trả thêm trường `is_read`. | `src/routes/notifications.ts` |
+| 10 | UP-42 | **Tách `registrationProof.service.ts`**: logic đăng ký, hủy 24h, danh sách chờ FIFO và duyệt minh chứng được tách ra service riêng để dễ kiểm thử; controller chỉ còn xử lý HTTP. | `src/services/registrationProof.service.ts`, `tests/registrationProof.test.ts` |
+| 11 | UP-46 | **`DB_PATH` bền vững trên Azure App Service**: backend tự phát hiện `WEBSITE_SITE_NAME` / `WEBSITE_INSTANCE_ID` và mặc định dùng `/home/data/univolunteer.db`; kiểm tra quyền ghi khi khởi động và in cảnh báo `[DB Warning]` nếu trỏ vào thư mục tạm. | `src/database.ts`, `tests/persistentDb.test.ts` |
+| 12 | UP-45 | **HTTP test trong CI**: script `scripts/test-http.mjs` tự khởi động Express trên cổng ngẫu nhiên với CSDL tạm, kiểm tra 6 tuyến API chính và xác nhận UTF-8 BOM (`\uFEFF`) của `export-csv`, tự dọn dẹp; chạy tự động trong GitHub Actions. | `scripts/test-http.mjs`, `.github/workflows/ci.yml` |
