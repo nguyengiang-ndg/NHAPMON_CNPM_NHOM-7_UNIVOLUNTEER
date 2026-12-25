@@ -3,9 +3,20 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { UserRole } from '../types/models';
 
-function getJwtSecret(): string {
-  return process.env.JWT_SECRET || 'univolunteer-super-secret-dev-key-2026';
+export function requireJwtSecret(): string {
+  const secret = process.env.JWT_SECRET?.trim();
+  if (!secret) {
+    throw new Error(
+      'Thiếu biến môi trường JWT_SECRET. Hãy sao chép .env.example thành .env và đặt một chuỗi bí mật dài tối thiểu 32 ký tự (ví dụ sinh bằng lệnh: openssl rand -hex 32).'
+    );
+  }
+  return secret;
 }
+
+function getJwtSecret(): string {
+  return requireJwtSecret();
+}
+
 
 export interface JwtPayload {
   userId: number;
@@ -95,7 +106,10 @@ export function resolveSemester(dateIso: string): string {
 }
 
 export function escapeCsvCell(value: string | number | null | undefined): string {
-  const str = value === null || value === undefined ? '' : String(value);
+  let str = value === null || value === undefined ? '' : String(value);
+  if (/^[ \t\r\n]*[=+\-@]/.test(str)) {
+    str = `'${str}`;
+  }
   if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
     return `"${str.replace(/"/g, '""')}"`;
   }
@@ -131,4 +145,21 @@ export function removeDiacritics(str: string): string {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/g, 'd')
     .replace(/Đ/g, 'D');
+}
+// Tránh Boolean("false") bị ép thành true khi đọc cờ từ body/query.
+export function parseBooleanFlag(value: unknown): boolean | null {
+  if (typeof value === 'boolean') {
+    return value;
+  }
+  if (typeof value === 'number') {
+    if (value === 1) return true;
+    if (value === 0) return false;
+    return null;
+  }
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'true' || normalized === '1') return true;
+    if (normalized === 'false' || normalized === '0') return false;
+  }
+  return null;
 }

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { parseBooleanFlag } from '../src/utils/helpers';
 import { createDatabase, type SqliteDatabase } from '../src/db/database';
 import { AuthUserService } from '../src/services/authUser.service';
 import { ActivityService } from '../src/services/activity.service';
@@ -160,9 +161,9 @@ describe('AdminReportService - Thành viên 4', () => {
     expect(csv).toContain(
       'MSSV,Họ và tên,Email,Số điện thoại,Trạng thái,Số hoạt động đã duyệt,Tổng điểm rèn luyện'
     );
-    expect(csv).toContain('"21T1020888"');
-    expect(csv).toContain('"Nguyễn Văn Xuất CSV"');
-    expect(csv).toContain('"sv.export.csv@gmail.com"');
+    expect(csv).toContain('21T1020888');
+    expect(csv).toContain('Nguyễn Văn Xuất CSV');
+    expect(csv).toContain('sv.export.csv@gmail.com');
   });
 it('sendBroadcastNotification(): Phát thông báo tới đúng nhóm đối tượng chỉ định', () => {
     // 1. Arrange
@@ -190,7 +191,6 @@ it('sendBroadcastNotification(): Phát thông báo tới đúng nhóm đối tư
 expect(notifs.some((n) => n.title.includes('Bảo trì máy chủ'))).toBe(true);
 expect(notifs.some((n) => n.message === 'Hệ thống bảo trì lúc 0h')).toBe(true);
 });
-
   it('listBroadcastHistory(): Trả về lịch sử thông báo toàn trường mới nhất trước kèm số lượng người nhận', () => {
     // 1. Arrange
     authService.registerStudent({
@@ -229,5 +229,14 @@ expect(notifs.some((n) => n.message === 'Hệ thống bảo trì lúc 0h')).toBe
     expect(history[1].title).toBe('Thông báo 1');
     expect(history[1].target_role).toBe('STUDENT');
     expect(history[1].sent_count).toBe(1);
+  });
+
+  it('parseBooleanFlag xử lý đúng true/false, chuỗi, 1/0 và loại giá trị sai', () => {
+    expect(parseBooleanFlag(true)).toBe(true);
+    expect(parseBooleanFlag('false')).toBe(false);
+    expect(parseBooleanFlag('true')).toBe(true);
+    expect(parseBooleanFlag(0)).toBe(false);
+    expect(parseBooleanFlag('abc')).toBeNull();
+    expect(parseBooleanFlag(undefined)).toBeNull();
   });
 });

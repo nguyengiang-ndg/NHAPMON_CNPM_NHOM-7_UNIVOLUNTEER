@@ -15,10 +15,11 @@ describe('AuthUserService - Thành viên 1 (Scrum Master)', () => {
     authService = new AuthUserService(db);
   });
 
-  it('ensureAdminAccount(): tạo duy nhất tài khoản Admin adminnguyendangiang@gmail.com / Giang123@', () => {
+    it('ensureAdminAccount(): tạo duy nhất tài khoản Admin từ biến ADMIN_PASSWORD', () => {
     // 1. Arrange & 2. Act
+    const adminPassword = process.env.ADMIN_PASSWORD as string;
     ensureAdminAccount(db);
-    const adminLogin = authService.login('adminnguyendangiang@gmail.com', 'Giang123@');
+    const adminLogin = authService.login('adminnguyendangiang@gmail.com', adminPassword);
 
     // 3. Assert
     expect(adminLogin.user.role).toBe('ADMIN');
@@ -406,5 +407,163 @@ describe('AuthUserService - Thành viên 1 (Scrum Master)', () => {
     expect(hk1Csv).toContain('Ngày Chủ Nhật Xanh HK1');
     expect(hk1Csv).toContain('Tổng điểm rèn luyện,5');
     expect(hk1Csv).not.toContain('Hiến máu Nhân đạo HK2');
+  });
+
+  describe('[UP-51] Profile Input Validation (registerStudent, registerManager, updateProfile)', () => {
+    it('rejects formula-injection and control-character fullName on registerStudent with HTTP 400', () => {
+      const badNames = [
+        '=HYPERLINK("http://evil.example","Click")',
+        '+cmd|calc',
+        '-1+1',
+        '@SUM(A1:A2)',
+        'A',
+        'Nguyen\x00Van',
+      ];
+      for (const badName of badNames) {
+        let caught: any;
+        try {
+          authService.registerStudent({
+            email: `bad.${Math.random()}@gmail.com`,
+            studentCode: '21T1028001',
+            fullName: badName,
+            dob: '2004-05-05',
+            phone: '0912345678',
+            password: 'password123',
+          });
+        } catch (err) {
+          caught = err;
+        }
+        expect(caught).toBeDefined();
+        expect(caught.statusCode).toBe(400);
+      }
+    });
+
+    it('rejects invalid phone (not 10 digits) and invalid studentCode format on registerStudent with HTTP 400', () => {
+      const badPhones = ['091234567', '09123456789', '09123abc78', '0912-345-678'];
+      for (const badPhone of badPhones) {
+        let caught: any;
+        try {
+          authService.registerStudent({
+            email: `phone.${Math.random()}@gmail.com`,
+            studentCode: '21T1028002',
+            fullName: 'Nguyễn Văn Hợp Lệ',
+            dob: '2004-05-05',
+            phone: badPhone,
+            password: 'password123',
+          });
+        } catch (err) {
+          caught = err;
+        }
+        expect(caught?.statusCode).toBe(400);
+      }
+
+      const badCodes = ['21T10', '21T102000012345678901', '21T-102001', '21T 102001'];
+      for (const badCode of badCodes) {
+        let caught: any;
+        try {
+          authService.registerStudent({
+            email: `code.${Math.random()}@gmail.com`,
+            studentCode: badCode,
+            fullName: 'Nguyễn Văn Hợp Lệ',
+            dob: '2004-05-05',
+            phone: '0912345678',
+            password: 'password123',
+          });
+        } catch (err) {
+          caught = err;
+        }
+        expect(caught?.statusCode).toBe(400);
+      }
+    });
+
+    it('rejects formula fullName and invalid phone on registerManager with HTTP 400', () => {
+      let nameErr: any;
+      try {
+        authService.registerManager({
+          email: 'mgr.formula@gmail.com',
+          fullName: '=HYPERLINK("https://bad.site")',
+          dob: '1995-01-01',
+          phone: '0912345678',
+          address: 'Huế',
+          password: 'password123',
+        });
+      } catch (err) {
+        nameErr = err;
+      }
+      expect(nameErr?.statusCode).toBe(400);
+
+      let phoneErr: any;
+      try {
+        authService.registerManager({
+          email: 'mgr.badphone@gmail.com',
+          fullName: 'Nguyễn Quản Lý Hợp Lệ',
+          dob: '1995-01-01',
+          phone: '091234',
+          address: 'Huế',
+          password: 'password123',
+        });
+      } catch (err) {
+        phoneErr = err;
+      }
+      expect(phoneErr?.statusCode).toBe(400);
+    });
+
+    it('rejects invalid fullName, phone and studentCode on updateProfile with HTTP 400', () => {
+      const { user } = authService.registerStudent({
+        email: 'update.bad@gmail.com',
+        studentCode: '21T1028010',
+        fullName: 'Trần Thị Ban Đầu',
+        dob: '2004-06-06',
+        phone: '0912345678',
+        password: 'password123',
+      });
+
+      let nameErr: any;
+      try {
+        authService.updateProfile(user.id, { fullName: '@SUM(1,2)' });
+      } catch (err) {
+        nameErr = err;
+      }
+      expect(nameErr?.statusCode).toBe(400);
+
+      let phoneErr: any;
+      try {
+        authService.updateProfile(user.id, { phone: '098765' });
+      } catch (err) {
+        phoneErr = err;
+      }
+      expect(phoneErr?.statusCode).toBe(400);
+
+      let codeErr: any;
+      try {
+        authService.updateProfile(user.id, { studentCode: 'BAD-CODE!' });
+      } catch (err) {
+        codeErr = err;
+      }
+      expect(codeErr?.statusCode).toBe(400);
+    });
+
+    it('accepts valid fullName, 10-digit phone and 6-20 alphanumeric studentCode on register and updateProfile', () => {
+      const { user } = authService.registerStudent({
+        email: 'valid.up51@gmail.com',
+        studentCode: '25S1020011',
+        fullName: 'Nguyễn Ngọc Ánh',
+        dob: '2005-10-13',
+        phone: '0912345678',
+        password: 'password123',
+      });
+      expect(user.full_name).toBe('Nguyễn Ngọc Ánh');
+      expect(user.phone).toBe('0912345678');
+      expect(user.student_code).toBe('25S1020011');
+
+      const updated = authService.updateProfile(user.id, {
+        fullName: 'Nguyễn Ngọc Ánh Huế',
+        phone: '0987654321',
+        studentCode: '25S1020099',
+      });
+      expect(updated.full_name).toBe('Nguyễn Ngọc Ánh Huế');
+      expect(updated.phone).toBe('0987654321');
+      expect(updated.student_code).toBe('25S1020099');
+    });
   });
 });
