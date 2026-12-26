@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { SqliteDatabase } from '../db/database';
 import { CHECKIN_NOT_STARTED, CheckInNotStartedError } from '../services/registrationProof.core';
 import { RegistrationProofService } from '../services/registrationProof.service';
+import { AUDIT_ACTIONS, AuditLogService } from '../services/auditLog.service';
 import { AuthRequest, requireRole } from '../middlewares/auth.middleware';
 
 export function createRegistrationProofRouter(
@@ -10,6 +11,7 @@ export function createRegistrationProofRouter(
 ) {
   const router = Router();
   const rpService = new RegistrationProofService(db);
+  const auditService = new AuditLogService(db);
 
   // ======================== LUỒNG SINH VIÊN ========================
 
@@ -110,7 +112,6 @@ export function createRegistrationProofRouter(
         const requireCheckInForProof = rpService.isCheckInRequiredForProof();
         res.json({ activities, proofWindowHours, requireCheckInForProof });
       } catch (err) {
-
         next(err);
       }
     }
@@ -129,7 +130,7 @@ export function createRegistrationProofRouter(
         const result = rpService.studentCheckIn(req.authUser!.userId, activityId, pin, method);
         res.status(201).json(result);
       } catch (err) {
-         // [UP-31] Trả HTTP 400 kèm mã lỗi CHECKIN_NOT_STARTED và thông báo tiếng Việt khi điểm danh sớm
+        // [UP-31] Trả HTTP 400 kèm mã lỗi CHECKIN_NOT_STARTED và thông báo tiếng Việt khi điểm danh sớm
         if (
           err instanceof CheckInNotStartedError ||
           (err as { code?: string })?.code === CHECKIN_NOT_STARTED
@@ -137,7 +138,7 @@ export function createRegistrationProofRouter(
           res.status(400).json({
             code: CHECKIN_NOT_STARTED,
             message: (err as Error).message,
-            error: (err as Error).message,
+            error: (err as Error).message
           });
           return;
         }
@@ -261,6 +262,13 @@ export function createRegistrationProofRouter(
           decision,
           rejectReason
         );
+        auditService.logAudit(
+          req.authUser!.userId,
+          AUDIT_ACTIONS.REVIEW_PROOF,
+          'PROOF_SUBMISSION',
+          proofId,
+          { decision, rejectReason: rejectReason || null }
+        );
         res.json({
           message:
             decision === 'CONFIRM'
@@ -280,9 +288,17 @@ export function createRegistrationProofRouter(
     requireRole('MANAGER'),
     (req: AuthRequest, res, next) => {
       try {
+        const activityId = Number(req.params.activityId);
         const result = rpService.bulkConfirmProofs(
           req.authUser!.userId,
-          Number(req.params.activityId)
+          activityId
+        );
+        auditService.logAudit(
+          req.authUser!.userId,
+          AUDIT_ACTIONS.REVIEW_PROOF,
+          'ACTIVITY',
+          activityId,
+          { decision: 'CONFIRM', bulk: true, confirmedCount: result.confirmedCount }
         );
         res.json({
           message: `Đã xác nhận hàng loạt ${result.confirmedCount} minh chứng và cộng điểm cho sinh viên.`,
@@ -404,6 +420,7 @@ export function createRegistrationProofRouter(
       }
     }
   );
+
   // [UP-10] Sửa lời nhắn đăng ký khi đơn đang PENDING
   router.patch(
     '/registrations/:id/note',
@@ -439,14 +456,15 @@ export function createRegistrationProofRouter(
         );
         res.json({
           message: 'Đã rút lại yêu cầu xin hủy. Đơn đăng ký trở lại trạng thái đã duyệt.',
-          registration: updated,
+          registration: updated
         });
       } catch (err) {
         next(err);
       }
     }
   );
-   // [UP-12] Lấy danh sách hoạt động còn dưới 6 giờ hạn nộp minh chứng
+
+  // [UP-12] Lấy danh sách hoạt động còn dưới 6 giờ hạn nộp minh chứng
   router.get(
     '/proofs/student/urgent',
     authenticate,

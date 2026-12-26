@@ -315,6 +315,20 @@ CREATE TABLE IF NOT EXISTS semesters (
     CREATE INDEX IF NOT EXISTS idx_notifications_user_created ON notifications(user_id, created_at);
     CREATE INDEX IF NOT EXISTS idx_waitlists_activity_status ON activity_waitlists(activity_id, status);
     CREATE INDEX IF NOT EXISTS idx_password_reset_otps_user ON password_reset_otps(user_id, used);
+        -- UP-43: bảng nhật ký thao tác quản trị (audit_logs) và chỉ mục
+    CREATE TABLE IF NOT EXISTS audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      actor_id INTEGER NOT NULL,
+      action TEXT NOT NULL,
+      target_type TEXT NOT NULL,
+      target_id INTEGER,
+      metadata TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
+      FOREIGN KEY (actor_id) REFERENCES users(id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at);
+    CREATE INDEX IF NOT EXISTS idx_audit_logs_actor ON audit_logs(actor_id);
+
   `);
 
   db.prepare(
