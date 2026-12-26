@@ -1,3 +1,5 @@
+import { AppError } from '../types/models';
+import { LoginRateLimiter } from '../utils/loginRateLimiter';
 import { Router } from 'express';
 import type { SqliteDatabase } from '../db/database';
 import { AuthUserService } from '../services/authUser.service';
@@ -9,6 +11,8 @@ export function createAuthUserRouter(
 ) {
   const router = Router();
   const authService = new AuthUserService(db);
+  const loginLimiter = new LoginRateLimiter();
+
 
   router.post('/auth/register-student', (req, res, next) => {
     try {
@@ -28,15 +32,36 @@ export function createAuthUserRouter(
     }
   });
 
-  router.post('/auth/login', (req, res, next) => {
+    router.post('/auth/login', (req, res, next) => {
     try {
-      const { email, password } = req.body;
-      const result = authService.login(email, password);
-      res.json(result);
+      const { email, password } = req.body ?? {};
+      const emailKey = String(email ?? '').trim().toLowerCase();
+      const ip = req.ip || req.socket.remoteAddress || 'unknown';
+      const limiterKey = `${emailKey}|${ip}`;
+
+      const status = loginLimiter.check(limiterKey);
+      if (status.blocked) {
+        res.setHeader('Retry-After', String(status.retryAfterSeconds));
+        throw new AppError(
+          `Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau ${status.retryAfterSeconds} giây.`,
+          429
+        );
+      }
+
+      try {
+        const result = authService.login(email, password);
+        res.json(result);
+      } catch (err) {
+        if (err instanceof AppError && err.statusCode === 401) {
+          loginLimiter.recordFailure(limiterKey);
+        }
+        throw err;
+      }
     } catch (err) {
       next(err);
     }
   });
+
 
   router.post('/auth/forgot-password', async (req, res, next) => {
     try {
