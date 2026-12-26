@@ -50,10 +50,28 @@ export function createAdminReportRouter(
     }
   });
 
-  router.post('/notifications/read-all', authenticate, (req: AuthRequest, res, next) => {
+  const handleMarkAllNotificationsRead = (req: AuthRequest, res: any, next: any) => {
     try {
-      arService.markAllNotificationsRead(req.authUser!.userId);
-      res.json({ message: 'Đã đánh dấu tất cả thông báo là đã đọc.' });
+      const result = arService.markAllNotificationsRead(req.authUser!.userId);
+      res.json({
+        message: 'Đã đánh dấu tất cả thông báo là đã đọc.',
+        ...result
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  router.patch('/notifications/read-all', authenticate, handleMarkAllNotificationsRead);
+  router.post('/notifications/read-all', authenticate, handleMarkAllNotificationsRead);
+
+  router.patch('/notifications/:id/read', authenticate, (req: AuthRequest, res, next) => {
+    try {
+      const result = arService.markNotificationRead(req.authUser!.userId, Number(req.params.id));
+      res.json({
+        message: 'Đã đánh dấu thông báo là đã đọc.',
+        ...result
+      });
     } catch (err) {
       next(err);
     }

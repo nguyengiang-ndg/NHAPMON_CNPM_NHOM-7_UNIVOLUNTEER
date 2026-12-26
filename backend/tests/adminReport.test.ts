@@ -142,6 +142,7 @@ describe('AdminReportService - Thành viên 4', () => {
     expect(resolved.status).toBe('RESOLVED');
     expect(resolved.admin_response).toContain('điều chỉnh');
   });
+
   it('exportStudentsSummaryCsv(): Xuất file CSV có tiền tố UTF-8 BOM, đủ header và dữ liệu sinh viên', () => {
     // 1. Arrange
     authService.registerStudent({
@@ -165,7 +166,8 @@ describe('AdminReportService - Thành viên 4', () => {
     expect(csv).toContain('Nguyễn Văn Xuất CSV');
     expect(csv).toContain('sv.export.csv@gmail.com');
   });
-it('sendBroadcastNotification(): Phát thông báo tới đúng nhóm đối tượng chỉ định', () => {
+
+  it('sendBroadcastNotification(): Phát thông báo tới đúng nhóm đối tượng chỉ định', () => {
     // 1. Arrange
     const sv = authService.registerStudent({
       email: 'sv.broadcast@gmail.com',
@@ -188,15 +190,73 @@ it('sendBroadcastNotification(): Phát thông báo tới đúng nhóm đối tư
       title: string;
       message: string;
     }>;
-expect(notifs.some((n) => n.title.includes('Bảo trì máy chủ'))).toBe(true);
-expect(notifs.some((n) => n.message === 'Hệ thống bảo trì lúc 0h')).toBe(true);
-});
-it('parseBooleanFlag xử lý đúng true/false, chuỗi, 1/0 và loại giá trị sai', () => {
+    expect(notifs.some((n) => n.title.includes('Bảo trì máy chủ'))).toBe(true);
+    expect(notifs.some((n) => n.message === 'Hệ thống bảo trì lúc 0h')).toBe(true);
+  });
+
+  it('parseBooleanFlag xử lý đúng true/false, chuỗi, 1/0 và loại giá trị sai', () => {
     expect(parseBooleanFlag(true)).toBe(true);
     expect(parseBooleanFlag('false')).toBe(false);
     expect(parseBooleanFlag('true')).toBe(true);
     expect(parseBooleanFlag(0)).toBe(false);
     expect(parseBooleanFlag('abc')).toBeNull();
     expect(parseBooleanFlag(undefined)).toBeNull();
+  });
+
+  it('markNotificationRead() & markAllNotificationsRead(): đánh dấu 1 thông báo, tất cả thông báo và chặn đọc thông báo người khác', () => {
+    // 1. Arrange
+    const sv1 = authService.registerStudent({
+      email: 'sv.notif1@gmail.com',
+      studentCode: '21T1020951',
+      fullName: 'Nguyễn Minh Anh',
+      dob: '2004-05-05',
+      phone: '0912345951',
+      password: 'password123'
+    }).user;
+    const sv2 = authService.registerStudent({
+      email: 'sv.notif2@gmail.com',
+      studentCode: '21T1020952',
+      fullName: 'Phạm Gia Bảo',
+      dob: '2004-06-06',
+      phone: '0912345952',
+      password: 'password123'
+    }).user;
+
+    adminService.sendBroadcastNotification('Thông báo 1', 'Nội dung thông báo số 1', 'STUDENT');
+    adminService.sendBroadcastNotification('Thông báo 2', 'Nội dung thông báo số 2', 'STUDENT');
+
+    const sv1NotifsBefore = adminService.getNotifications(sv1.id) as Array<{
+      id: number;
+      is_read: number;
+    }>;
+    const sv2NotifsBefore = adminService.getNotifications(sv2.id) as Array<{
+      id: number;
+      is_read: number;
+    }>;
+
+    // 2. Act: SV1 đánh dấu 1 thông báo đã đọc
+    const markOneRes = adminService.markNotificationRead(sv1.id, sv1NotifsBefore[0].id);
+
+    // 3. Assert: chỉ thông báo đó thành đã đọc, thông báo còn lại vẫn chưa đọc
+    expect((markOneRes.notification as { is_read: number }).is_read).toBe(1);
+    expect(markOneRes.unreadCount).toBe(1);
+
+    // Chặn SV2 đánh dấu thông báo thuộc về SV1 và chặn ID không hợp lệ
+    expect(() => adminService.markNotificationRead(sv2.id, sv1NotifsBefore[0].id)).toThrow(
+      /Không tìm thấy thông báo/
+    );
+    expect(() => adminService.markNotificationRead(sv1.id, 0)).toThrow(/không hợp lệ/);
+
+    // Act: SV1 đánh dấu tất cả thông báo còn lại là đã đọc
+    const markAllRes = adminService.markAllNotificationsRead(sv1.id);
+    const sv1NotifsAfter = adminService.getNotifications(sv1.id) as Array<{ is_read: number }>;
+    const sv2NotifsAfter = adminService.getNotifications(sv2.id) as Array<{ is_read: number }>;
+
+    // Assert: SV1 đọc hết (chỉ cập nhật 1 bản ghi còn lại), SV2 không bị ảnh hưởng
+    expect(markAllRes.updatedCount).toBe(1);
+    expect(markAllRes.unreadCount).toBe(0);
+    expect(sv1NotifsAfter.every((n) => n.is_read === 1)).toBe(true);
+    expect(sv2NotifsBefore.length).toBe(2);
+    expect(sv2NotifsAfter.every((n) => n.is_read === 0)).toBe(true);
   });
 });

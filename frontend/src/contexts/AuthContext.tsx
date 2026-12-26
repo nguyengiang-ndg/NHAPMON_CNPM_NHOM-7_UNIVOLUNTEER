@@ -20,6 +20,7 @@ interface AuthContextValue {
   setSession: (token: string, user: User) => Promise<void>;
   logout: () => void;
   refreshUserData: () => Promise<void>;
+  markNotificationRead: (notificationId: number) => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
 }
 
@@ -95,8 +96,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setPendingCheckIn(null);
   };
 
+  const markNotificationRead = async (notificationId: number) => {
+    await apiFetch(`/notifications/${notificationId}/read`, { method: 'PATCH' });
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === notificationId ? { ...n, is_read: 1 } : n))
+    );
+  };
+
   const markAllNotificationsRead = async () => {
-    await apiFetch('/notifications/read-all', { method: 'POST' });
+    await apiFetch('/notifications/read-all', { method: 'PATCH' });
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: 1 })));
   };
 
@@ -117,6 +125,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setSession,
         logout,
         refreshUserData,
+        markNotificationRead,
         markAllNotificationsRead
       }}
     >
