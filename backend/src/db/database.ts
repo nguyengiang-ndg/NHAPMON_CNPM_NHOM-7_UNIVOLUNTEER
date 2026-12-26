@@ -306,6 +306,15 @@ CREATE TABLE IF NOT EXISTS semesters (
       message TEXT NOT NULL,
       target_role TEXT NOT NULL CHECK(target_role IN ('ALL', 'STUDENT', 'MANAGER')),
       created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')));
+
+    -- UP-42: chỉ mục cho các cột truy vấn nóng (idempotent, chạy an toàn trên CSDL cũ)
+    CREATE INDEX IF NOT EXISTS idx_activities_status_start ON activities(status, start_time);
+    CREATE INDEX IF NOT EXISTS idx_activities_manager ON activities(manager_id);
+    CREATE INDEX IF NOT EXISTS idx_registrations_student_status ON registrations(student_id, status);
+    CREATE INDEX IF NOT EXISTS idx_registrations_activity_status ON registrations(activity_id, status);
+    CREATE INDEX IF NOT EXISTS idx_notifications_user_created ON notifications(user_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_waitlists_activity_status ON activity_waitlists(activity_id, status);
+    CREATE INDEX IF NOT EXISTS idx_password_reset_otps_user ON password_reset_otps(user_id, used);
   `);
 
   db.prepare(
