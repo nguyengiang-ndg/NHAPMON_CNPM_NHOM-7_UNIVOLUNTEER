@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { parseBooleanFlag } from '../utils/helpers';
 import type { SqliteDatabase } from '../db/database';
 import { AdminReportService } from '../services/adminReport.service';
+import { AUDIT_ACTIONS, AuditLogService } from '../services/auditLog.service';
 import { AuthRequest, requireRole } from '../middlewares/auth.middleware';
 import { ReportStatus } from '../types/models';
 
@@ -11,6 +12,7 @@ export function createAdminReportRouter(
 ) {
   const router = Router();
   const arService = new AdminReportService(db);
+  const auditService = new AuditLogService(db);
 
   // ======================== BÁO CÁO & THÔNG BÁO (STUDENT & MANAGER) ========================
 
@@ -70,6 +72,30 @@ export function createAdminReportRouter(
     }
   });
 
+  router.get('/admin/audit-logs', authenticate, requireRole('ADMIN'), (req: AuthRequest, res, next) => {
+    try {
+      const pageRaw = req.query.page !== undefined ? Number(req.query.page) : 1;
+      const limitRaw = req.query.limit !== undefined ? Number(req.query.limit) : 20;
+      const page = Number.isInteger(pageRaw) && pageRaw >= 1 ? pageRaw : 1;
+      const limit = Number.isInteger(limitRaw) && limitRaw >= 1 ? Math.min(100, limitRaw) : 20;
+
+      const action = req.query.action ? String(req.query.action).trim() : undefined;
+      const actorIdRaw =
+        req.query.actorId !== undefined && String(req.query.actorId).trim() !== ''
+          ? Number(req.query.actorId)
+          : undefined;
+      const actorId =
+        actorIdRaw !== undefined && Number.isInteger(actorIdRaw) && actorIdRaw > 0
+          ? actorIdRaw
+          : undefined;
+
+      const result = auditService.listAuditLogs(page, limit, { action, actorId });
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.get('/admin/settings', authenticate, requireRole('ADMIN'), (_req, res, next) => {
     try {
       const settings = arService.getSystemSettings();
@@ -98,13 +124,21 @@ export function createAdminReportRouter(
     }
   });
 
-  router.post('/admin/managers/:id/review', authenticate, requireRole('ADMIN'), (req, res, next) => {
+  router.post('/admin/managers/:id/review', authenticate, requireRole('ADMIN'), (req: AuthRequest, res, next) => {
     try {
       const { decision, rejectReason } = req.body as {
         decision: 'APPROVE' | 'REJECT';
         rejectReason?: string;
       };
-      const manager = arService.reviewManagerAccount(Number(req.params.id), decision, rejectReason);
+      const targetManagerId = Number(req.params.id);
+      const manager = arService.reviewManagerAccount(targetManagerId, decision, rejectReason);
+      auditService.logAudit(
+        req.authUser!.userId,
+        AUDIT_ACTIONS.REVIEW_MANAGER,
+        'USER',
+        targetManagerId,
+        { decision, rejectReason: rejectReason || null }
+      );
       res.json({
         message: decision === 'APPROVE' ? 'Đã duyệt tài khoản Quản lý.' : 'Đã từ chối tài khoản Quản lý.',
         manager
@@ -114,23 +148,30 @@ export function createAdminReportRouter(
     }
   });
 
- router.post('/admin/users/:id/lock', authenticate, requireRole('ADMIN'), (req, res, next) => {
-  try {
-    const parsedLock = parseBooleanFlag(req.body?.lock);
-    if (parsedLock === null) {
-      res.status(400).json({ error: 'Giá trị lock không hợp lệ (chỉ nhận true/false).' });
-      return;
+  router.post('/admin/users/:id/lock', authenticate, requireRole('ADMIN'), (req: AuthRequest, res, next) => {
+    try {
+      const parsedLock = parseBooleanFlag(req.body?.lock);
+      if (parsedLock === null) {
+        res.status(400).json({ error: 'Giá trị lock không hợp lệ (chỉ nhận true/false).' });
+        return;
+      }
+
+      const targetUserId = Number(req.params.id);
+      const updatedUser = arService.toggleUserLock(targetUserId, parsedLock);
+      auditService.logAudit(
+        req.authUser!.userId,
+        parsedLock ? AUDIT_ACTIONS.LOCK_USER : AUDIT_ACTIONS.UNLOCK_USER,
+        'USER',
+        targetUserId,
+        { lock: parsedLock }
+      );
+      const statusMessage = parsedLock ? 'Đã khóa tài khoản.' : 'Đã mở khóa tài khoản.';
+
+      res.json({ message: statusMessage, user: updatedUser });
+    } catch (err) {
+      next(err);
     }
-
-    const targetUserId = Number(req.params.id);
-    const updatedUser = arService.toggleUserLock(targetUserId, parsedLock);
-    const statusMessage = parsedLock ? 'Đã khóa tài khoản.' : 'Đã mở khóa tài khoản.';
-
-    res.json({ message: statusMessage, user: updatedUser });
-  } catch (err) {
-    next(err);
-  }
-});
+  });
 
   router.get('/admin/students', authenticate, requireRole('ADMIN'), (req, res, next) => {
     try {
@@ -141,13 +182,21 @@ export function createAdminReportRouter(
       next(err);
     }
   });
-router.get(
+
+  router.get(
     '/admin/students/export-csv',
     authenticate,
     requireRole('ADMIN'),
-    (_req: AuthRequest, res, next) => {
+    (req: AuthRequest, res, next) => {
       try {
         const csv = arService.exportStudentsSummaryCsv();
+        auditService.logAudit(
+          req.authUser!.userId,
+          AUDIT_ACTIONS.EXPORT_CSV,
+          'STUDENT_SUMMARY',
+          null,
+          { scope: 'ADMIN_STUDENTS_SUMMARY' }
+        );
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
         res.setHeader(
           'Content-Disposition',
@@ -159,6 +208,7 @@ router.get(
       }
     }
   );
+
   router.get('/admin/students/:id', authenticate, requireRole('ADMIN'), (req, res, next) => {
     try {
       const detail = arService.getStudentFullDetailForAdmin(Number(req.params.id));
@@ -237,7 +287,7 @@ router.get(
     }
   });
 
-router.post(
+  router.post(
     '/admin/broadcasts',
     authenticate,
     requireRole('ADMIN'),
@@ -249,6 +299,17 @@ router.post(
           targetRole: string;
         };
         const result = arService.sendBroadcastNotification(title, message, targetRole);
+        const broadcastId =
+          (result as { id?: number; broadcastId?: number }).id ??
+          (result as { broadcastId?: number }).broadcastId ??
+          null;
+        auditService.logAudit(
+          req.authUser!.userId,
+          AUDIT_ACTIONS.SEND_BROADCAST,
+          'BROADCAST',
+          broadcastId,
+          { title, targetRole, sentCount: result.sentCount }
+        );
         res.status(201).json({
           success: true,
           message: `Đã gửi thông báo đến ${result.sentCount} người dùng.`,
@@ -266,7 +327,6 @@ router.post(
       }
     }
   );
-return router;
+
+  return router;
 }
-
-
