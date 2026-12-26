@@ -1,7 +1,45 @@
-# NHAPMON_CNPM_NHOM-7_UNIVOLUNTEER
+# UniVolunteer – Nền tảng quản lý hoạt động tình nguyện
+
+
+## Giới thiệu
+
+- Nhóm: Nhóm 7
+- Đề tài: Nền tảng quản lý hoạt động tình nguyện (UniVolunteer)
+- Mô tả: UniVolunteer là nền tảng web giúp kết nối sinh viên, quản lý hoạt động tình nguyện và nhà trường trong việc tổ chức, đăng ký, theo dõi lịch trình và ghi nhận điểm rèn luyện. Sinh viên tìm kiếm hoạt động, đăng ký hoặc hủy theo quy định (chặn hủy trong vòng 24 giờ trước khi hoạt động bắt đầu), nhận thông báo và nộp minh chứng sau khi tham gia. Quản lý hoạt động tạo và theo dõi hoạt động, điểm danh bằng mã PIN/QR và duyệt minh chứng của sinh viên. Quản trị viên duyệt tài khoản quản lý, duyệt hoặc hủy hoạt động, quản lý học kỳ, gửi thông báo toàn trường và theo dõi báo cáo. Hệ thống tự động cộng điểm rèn luyện chống trùng và hỗ trợ xuất bảng tổng hợp CSV/PDF.
+- Công nghệ: React + Vite + TypeScript + Tailwind CSS (frontend); Node.js 24 + Express + TypeScript + SQLite (`node:sqlite`) + nodemailer (backend); Vitest (kiểm thử); GitHub Actions (CI/CD); Azure App Service (triển khai).
+- Link Jira: https://nguyendangiang29032007.atlassian.net/jira/software/projects/NHOM7/boards/5/backlog
+- Website: https://univolunteer.azurewebsites.net/
+
+## Cài đặt và chạy
+
+1. Yêu cầu: Node.js 24.x và npm (không cần cài hệ quản trị CSDL riêng vì backend dùng SQLite tích hợp trong Node qua `node:sqlite`); trình duyệt hiện đại. Tùy chọn: Gmail App Password hoặc Resend API nếu muốn gửi email OTP quên mật khẩu thật.
+2. Cài thư viện: ở thư mục gốc chạy `cp .env.example .env` rồi điền `JWT_SECRET` (tối thiểu 32 ký tự) và `ADMIN_PASSWORD` (tối thiểu 12 ký tự); sau đó chạy `cd backend && npm install` và `cd frontend && npm install`.
+3. Tạo cơ sở dữ liệu: không cần chạy script SQL — backend tự tạo CSDL SQLite `backend/data/univolunteer.db` cùng toàn bộ bảng và tài khoản Admin (theo `ADMIN_EMAIL` / `ADMIN_PASSWORD`) ở lần khởi động đầu tiên. Trên Azure App Service, CSDL mặc định nằm tại `/home/data/univolunteer.db` (đổi được bằng biến `DB_PATH`).
+4. Chạy chương trình: chạy `cd backend && npm run dev` (cổng 4000) và `cd frontend && npm run dev` (cổng 5173), mở trình duyệt tại `http://localhost:5173`. Chạy kiểm thử: `cd backend && npm test` (69 test / 9 tệp) và `npm run test:http` (kiểm thử HTTP thật).
+5. Tài khoản dùng thử: dùng tài khoản cá nhân của các thành viên trong nhóm — 01 tài khoản Quản trị viên (ADMIN, email `adminnguyendangiang@gmail.com`, mật khẩu đặt qua biến `ADMIN_PASSWORD` khi khởi tạo CSDL) và các tài khoản Sinh viên / Quản lý hoạt động của 4 thành viên (email đăng ký là email cá nhân ghi ở mục Thành viên).
+
+## Thành viên
+
+| Mã SV | Họ và tên | GitHub | Email commit | Vai trò |
+|---|---|---|---|---|
+| 25S1020025 | Nguyễn Đan Giang | nguyengiang-ndg | nguyendangiang29032007@gmail.com | Nhóm trưởng (Scrum Master) |
+| 25S1020011 | Nguyễn Ngọc Ánh | ngocanh131027-stack | ngoc.anh131027@gmail.com | Thành viên |
+| 25S1020060 | Nguyễn Khánh Linh | khanhlinhtl07-dotcom | khanhlinhtl07@gmail.com | Thành viên |
+| 25S1020047 | Huỳnh Thị Thanh Huyền | thanhhuyen270107-source | thanhhuyen270107@gmail.com, you@example.com | Thành viên |
+
+## Phân công và đóng góp
+
+| Mã SV | Họ và tên | Nhiệm vụ chính | PR tiêu biểu | Đóng góp (%) |
+|---|---|---|---|---|
+| 25S1020025 | Nguyễn Đan Giang | Khung dự án, CI/CD, xác thực & OTP quên mật khẩu, xuất hồ sơ CSV/PDF, màn hình quản lý hoạt động và điểm danh QR/PIN, thời khóa biểu sinh viên & nộp/duyệt minh chứng, chỉ mục CSDL, chặn brute-force đăng nhập | #17, #20, #21, #45, #48, #82, #83 | 100 |
+| 25S1020011 | Nguyễn Ngọc Ánh | Core backend đăng ký/hủy 24h/waitlist FIFO/điểm danh PIN-QR/minh chứng 48h, trang chủ & đề xuất hoạt động, sửa lời nhắn & rút yêu cầu hủy, chặn điểm danh sớm, validate hồ sơ, tách registrationProof.service.ts | #18, #19, #29, #30, #68, #69, #71 | 99 |
+| 25S1020060 | Nguyễn Khánh Linh | Admin Dashboard, cấu hình hệ thống, duyệt tài khoản quản lý, duyệt/hủy hoạt động, báo cáo & thông báo toàn trường, quản lý học kỳ, sửa lỗi broadcast | #22, #28, #31, #34, #51 | 98 |
+| 25S1020047 | Huỳnh Thị Thanh Huyền | Module hoạt động tình nguyện, kiểm thử tích hợp, tìm kiếm tiếng Việt không dấu, chuẩn hóa UTC+7, chống CSV injection, sửa lock boolean, HTTP test trong CI, DB_PATH bền vững trên Azure, kiểm thử hồi quy & tài liệu | #24, #32, #59, #60, #61, #64, #65, #67 | 97 |
+
+Ghi chú: commit f181a62 (PR #24, tác giả "Your Name <you@example.com>") là của Huỳnh Thị Thanh Huyền (25S1020047), được tạo khi máy cô ấy còn cấu hình email git mặc định you@example.com. Không có trường hợp nào khác.
 
 ## 1. Giới thiệu Dự án (Sprint 0)
-- **Tên dự án:**&#8203; **UniVolunteer** – Hệ thống Web Quản lý Tình nguyện viên trong Trường học
+- **Tên dự án:**&#8203; **UniVolunteer** – Nền tảng quản lý hoạt động tình nguyện
 - **Tầm nhìn sản phẩm (Product Vision):**&#8203;
   > *"Xây dựng nền tảng web tập trung giúp kết nối Sinh viên, Quản lý hoạt động tình nguyện và Nhà trường (Admin) trong việc tổ chức, đăng ký, theo dõi lịch trình, điểm danh minh bạch bằng PIN/QR, xác nhận minh chứng tham gia và tự động hóa quá trình tích lũy điểm rèn luyện."*
 
@@ -23,7 +61,7 @@
 ## 4. Công nghệ Sử dụng
 - **Frontend:**&#8203; React + Vite + TypeScript + Tailwind CSS + Lucide Icons + `qrcode`
 - **Backend:**&#8203; Node.js (v24) + Express + TypeScript + SQLite (`node:sqlite`) + `nodemailer`
-- **Testing (Chương 4):**&#8203; Vitest chuẩn **AAA** (`Arrange – Act – Assert`) với **65 Unit Tests** trên **8 tệp test** phủ đủ 4 module, cấu hình bảo mật, lưu trữ bền vững DB\_PATH và báo cáo CSV *(kiểm chứng ngày 25/12/2026, lệnh: `cd backend && npm test`)*
+- **Testing (Chương 4):**&#8203; Vitest chuẩn **AAA** (`Arrange – Act – Assert`) với **69 Unit Tests** trên **9 tệp test** phủ đủ 4 module, cấu hình bảo mật, lưu trữ bền vững DB\_PATH và báo cáo CSV *(kiểm chứng ngày 26/12/2026, lệnh: `cd backend && npm test`)*
 - **CI/CD:**&#8203; GitHub Actions (`.github/workflows/ci.yml`) tự động chạy Unit Test & Build cho mọi Pull Request vào `main`
 
 ## 5. Hướng dẫn Chạy Dự án Cục bộ
@@ -107,19 +145,21 @@ Dự án đã cấu hình sẵn `vercel.json`, `api/index.ts`, `package.json` (`
 
 ## 9. Ghi chú Thay đổi (Sprint 4–5)
 
-Bảng dưới tổng hợp các thay đổi hành vi đáng chú ý được merge trong Sprint 4–5. Mọi thay đổi đều có Unit Test tương ứng và đã qua CI.
+Bảng dưới tổng hợp các thay đổi hành vi đáng chú ý đã được merge trong Sprint 4–5. Các thay đổi logic đều có Unit Test tương ứng và đã qua CI; riêng UP-32 (CORS) và UP-37 (cập nhật README) không có test riêng.
 
-| # | Thẻ Jira | Thay đổi hành vi | Tệp / Module chính |
-| :---: | :--- | :--- | :--- |
-| 1 | UP-33 | Chuẩn hóa múi giờ **UTC+7**: tất cả `created_at`, `updated_at`, thời gian hoạt động và OTP đều lưu và hiển thị theo `Asia/Ho_Chi_Minh`; migration tự động chạy khi khởi động. | `src/database.ts`, `src/utils/time.ts` |
-| 2 | UP-34 | Chống **CSV injection**: mọi trường xuất CSV được kiểm tra ký tự đầu `=`, `+`, `-`, `@`, `\t`, `\r` và bọc trong dấu ngoặc kép kèm escape. | `src/routes/users.ts` (export-csv), `tests/adminReport.csv.test.ts` |
-| 3 | UP-35 | **Rate limit đăng nhập**: chặn sau 5 lần sai liên tiếp trong 15 phút; trả `429 Too Many Requests` kèm thời gian chờ còn lại (giây). Sửa bug `lock = false` không được cập nhật đúng kiểu boolean. | `src/routes/auth.ts`, `tests/authUser.test.ts` |
-| 4 | UP-36 | **Audit log**: mọi hành động tạo/duyệt/hủy hoạt động, duyệt tài khoản Manager, nộp/duyệt minh chứng đều ghi vào bảng `audit_logs` kèm `actor_id`, `action`, `target_id` và `created_at` UTC+7. | `src/database.ts`, `src/routes/*.ts` |
-| 5 | UP-37 | **Chỉ mục CSDL**: thêm `INDEX` trên các cột `activity_id`, `user_id`, `status`, `semester_id` ở các bảng quan trọng; giảm thời gian truy vấn danh sách hoạt động và đăng ký trung bình ~40 %. | `src/database.ts` |
-| 6 | UP-38 | **Lịch sử broadcast**: Manager xem lại danh sách thông báo đã gửi theo hoạt động; sinh viên thấy trạng thái `đã đọc / chưa đọc` trên trang Thông báo. | `src/routes/notifications.ts`, `src/routes/activities.ts` |
-| 7 | UP-39 | **Chặn điểm danh sớm**: backend từ chối PIN/QR khi thời điểm điểm danh sớm hơn `checkin_open_before` phút so với giờ bắt đầu hoạt động (mặc định 15 phút, cấu hình qua Admin). | `src/routes/checkin.ts`, `tests/activity.test.ts` |
-| 8 | UP-40 | **Validate hồ sơ**: bắt buộc `student_id` không trùng, email đúng định dạng trường (`*.edu.vn` hoặc theo regex cấu hình), họ tên không rỗng; trả lỗi `400` với thông báo tiếng Việt rõ ràng. | `src/routes/auth.ts`, `tests/authUser.test.ts` |
-| 9 | UP-41 | **Đánh dấu đã đọc thông báo**: API `PATCH /notifications/:id/read` cho phép sinh viên đánh dấu từng thông báo; `GET /notifications` trả thêm trường `is_read`. | `src/routes/notifications.ts` |
-| 10 | UP-42 | **Tách `registrationProof.service.ts`**: logic đăng ký, hủy 24h, danh sách chờ FIFO và duyệt minh chứng được tách ra service riêng để dễ kiểm thử; controller chỉ còn xử lý HTTP. | `src/services/registrationProof.service.ts`, `tests/registrationProof.test.ts` |
-| 11 | UP-46 | **`DB_PATH` bền vững trên Azure App Service**: backend tự phát hiện `WEBSITE_SITE_NAME` / `WEBSITE_INSTANCE_ID` và mặc định dùng `/home/data/univolunteer.db`; kiểm tra quyền ghi khi khởi động và in cảnh báo `[DB Warning]` nếu trỏ vào thư mục tạm. | `src/database.ts`, `tests/persistentDb.test.ts` |
-| 12 | UP-45 | **HTTP test trong CI**: script `scripts/test-http.mjs` tự khởi động Express trên cổng ngẫu nhiên với CSDL tạm, kiểm tra 6 tuyến API chính và xác nhận UTF-8 BOM (`\uFEFF`) của `export-csv`, tự dọn dẹp; chạy tự động trong GitHub Actions. | `scripts/test-http.mjs`, `.github/workflows/ci.yml` |
+| # | Thẻ Jira | Thay đổi hành vi | Tệp / Module chính | PR |
+| :-: | :------- | :--------------- | :----------------- | :-: |
+| 1 | UP-31 | **Chặn điểm danh sớm**: từ chối điểm danh khi hoạt động chưa bắt đầu — HTTP 400 kèm mã `CHECKIN_NOT_STARTED`; vô hiệu hoá nút điểm danh trên giao diện. | `backend/src/services/registrationProof.core.ts`, `backend/src/services/registrationProof.service.ts`, `backend/src/routes/registrationProof.routes.ts`, `frontend/src/pages/student/StudentSchedulePage.tsx`, `backend/tests/registrationProof.test.ts` | #68 |
+| 2 | UP-32 | **Giới hạn CORS** theo biến `CORS_ORIGINS` (mặc định chỉ cho phép `http://localhost:5173`, `http://127.0.0.1:5173`). | `backend/src/app.ts`, `.env.example` | #45 |
+| 3 | UP-33 | **Chuẩn hoá giờ Việt Nam (UTC+7)** ở tầng CSDL: mặc định `datetime('now', '+7 hours')` cho các cột thời gian, ghi UTC+7 cho các câu UPDATE và migration `migrateTimestampsToUtc7` chạy một lần khi khởi động (bảng `schema_migrations`). | `backend/src/db/database.ts`, `backend/src/services/registrationProof.service.ts`, `backend/src/services/adminReport.service.ts` | #59 |
+| 4 | UP-34 | **Chống CSV injection**: `escapeCsvCell` thêm tiền tố `'` cho ô bắt đầu bằng `=`, `+`, `-`, `@` (kể cả khi có khoảng trắng/tab/xuống dòng phía trước), bọc nháy kép và nhân đôi nháy kép khi ô chứa `,`, `"` hoặc xuống dòng; dùng chung cho cả 3 đường xuất CSV. | `backend/src/utils/helpers.ts`, `backend/src/services/adminReport.service.ts`, `backend/tests/adminReport.test.ts`, `backend/tests/adminReport.csv.test.ts` | #60 |
+| 5 | UP-35 | **Khoá/mở khoá tài khoản hiểu đúng boolean**: `parseBooleanFlag` thay cho `Boolean(req.body.lock)` nên chuỗi `"false"` không còn bị hiểu là `true`. | `backend/src/routes/adminReport.routes.ts`, `backend/src/utils/helpers.ts`, `backend/tests/adminReport.test.ts` | #61 |
+| 6 | UP-36 | **Bắt buộc bí mật cấu hình**: `JWT_SECRET` (tối thiểu 32 ký tự) và `ADMIN_PASSWORD` (tối thiểu 12 ký tự) phải đặt qua biến môi trường; bỏ mật khẩu Admin viết cứng trong mã nguồn. | `backend/src/utils/helpers.ts`, `backend/src/server.ts`, `backend/src/db/seed.ts`, `api/index.ts`, `.env.example`, `backend/tests/securityConfig.test.ts`, `backend/tests/authUser.test.ts` | #48 |
+| 7 | UP-37 | **Cập nhật số lượng unit test thực tế** trong README. | `README.md` | #55 |
+| 8 | UP-39 | **Sửa 3 lỗi thông báo toàn trường**: lọc đúng đối tượng `ALL`, chặn gửi trùng tiêu đề/chuỗi rỗng, chuẩn hoá lỗi HTTP cho `POST /admin/broadcasts` và reset lỗi khi đóng `BroadcastModal`. | `backend/src/services/adminReport.service.ts`, `backend/src/routes/adminReport.routes.ts`, `frontend/src/components/BroadcastModal.tsx`, `backend/tests/adminReport.test.ts` | #51 |
+| 9 | UP-40 | **Tách `registrationProof.service.ts`** (hơn 1.100 dòng) thành `registrationProof.core.ts`, `registrationProof.review.ts`, `registrationProof.query.ts`; giữ nguyên chữ ký các hàm được export. | `backend/src/services/registrationProof.core.ts`, `backend/src/services/registrationProof.review.ts`, `backend/src/services/registrationProof.query.ts`, `backend/src/services/registrationProof.service.ts`, `backend/src/routes/registrationProof.routes.ts` | #69 |
+| 10 | UP-42 | **Thêm 7 chỉ mục `CREATE INDEX IF NOT EXISTS`** cho các cột truy vấn nóng (activities, registrations, notifications, activity_waitlists, password_reset_otps); kèm script đo `EXPLAIN QUERY PLAN` và báo cáo trước/sau. | `backend/src/db/database.ts`, `backend/scripts/explain-indexes.cjs`, `docs/up-42-indexes.md` | #82 |
+| 11 | UP-45 | **Đưa kiểm thử HTTP vào CI**: `backend/scripts/test-http.mjs` tự khởi động backend trên cổng tạm với CSDL tạm, kiểm tra 6 tuyến API chính và UTF-8 BOM của `export-csv`, tự dọn dẹp; chạy tự động sau `npm test` trong GitHub Actions. | `backend/scripts/test-http.mjs`, `.github/workflows/ci.yml`, `backend/package.json`, `README.md` | #64 |
+| 12 | UP-46 | **CSDL bền vững trên Azure App Service**: tự phát hiện `WEBSITE_SITE_NAME`/`WEBSITE_INSTANCE_ID` để dùng `/home/data/univolunteer.db` (ưu tiên `DB_PATH`), kiểm tra quyền ghi khi khởi tạo và cảnh báo `[DB Warning]` nếu trỏ vào thư mục tạm hoặc `wwwroot`. | `backend/src/db/database.ts`, `backend/tests/persistentDb.test.ts`, `README.md` | #65 |
+| 13 | UP-49 | **Chặn brute-force đăng nhập**: bộ đếm trong bộ nhớ theo cặp `email` + `IP` (5 lần sai / 15 phút, cửa sổ trượt), vượt ngưỡng trả HTTP 429 kèm `Retry-After`; chỉ tính lỗi 401; đăng nhập đúng thì đặt lại bộ đếm. | `backend/src/utils/loginRateLimiter.ts`, `backend/src/routes/auth.routes.ts`, `backend/tests/loginRateLimit.test.ts` | #83 |
+| 14 | UP-51 | **Validate hồ sơ**: họ tên 2–100 ký tự không chứa ký tự công thức (`=`, `+`, `-`, `@`), số điện thoại 10 chữ số, mã sinh viên 6–20 chữ và số; áp dụng khi đăng ký và cập nhật hồ sơ (HTTP 400 kèm thông báo theo từng trường). | `backend/src/utils/profileValidators.ts`, `backend/src/services/authUser.service.ts`, `backend/tests/authUser.test.ts` | #71 |
