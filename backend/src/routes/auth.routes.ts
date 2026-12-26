@@ -50,6 +50,7 @@ export function createAuthUserRouter(
 
       try {
         const result = authService.login(email, password);
+     loginLimiter.reset(limiterKey);
         res.json(result);
       } catch (err) {
         if (err instanceof AppError && err.statusCode === 401) {
