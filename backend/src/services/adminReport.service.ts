@@ -483,12 +483,50 @@ export class AdminReportService {
 
   public getNotifications(userId: number) {
     return this.db
-      .prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 50')
+      .prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 50')
       .all(userId);
   }
 
+  public markNotificationRead(userId: number, notificationId: number) {
+    if (!Number.isInteger(notificationId) || notificationId <= 0) {
+      throw new AppError('Mã thông báo không hợp lệ.', 400);
+    }
+
+    const existing = this.db
+      .prepare('SELECT * FROM notifications WHERE id = ? AND user_id = ?')
+      .get(notificationId, userId);
+
+    if (!existing) {
+      throw new AppError('Không tìm thấy thông báo.', 404);
+    }
+
+    this.db
+      .prepare('UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?')
+      .run(notificationId, userId);
+
+    const notification = this.db
+      .prepare('SELECT * FROM notifications WHERE id = ? AND user_id = ?')
+      .get(notificationId, userId);
+
+    const unreadCount = Number(
+      (
+        this.db
+          .prepare('SELECT COUNT(*) AS cnt FROM notifications WHERE user_id = ? AND is_read = 0')
+          .get(userId) as { cnt: number }
+      ).cnt || 0
+    );
+
+    return { notification, unreadCount };
+  }
+
   public markAllNotificationsRead(userId: number) {
-    this.db.prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ?').run(userId);
+    const res = this.db
+      .prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0')
+      .run(userId);
+    return {
+      updatedCount: Number(res.changes || 0),
+      unreadCount: 0
+    };
   }
   public exportStudentsSummaryCsv(): string {
     const students = this.listStudentsForAdmin('').sort(
